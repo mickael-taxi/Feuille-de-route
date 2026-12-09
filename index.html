@@ -251,6 +251,7 @@ async function start(session){
   await loadDay(today());
   try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
   if(me.role==='patron')loadBoss();
+  try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
 }
 function showMe(){$('meName').textContent=(me.nom||'')+(me.role==='patron'?' · patron':'');$('boss').hidden=me.role!=='patron'}
@@ -468,30 +469,41 @@ function localParse(text){
 }
 async function aiParse(text){
   if(!sb||!navigator.onLine)return null;
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),10000);
   try{
     const{data,error}=await sb.functions.invoke('lire-course',{body:{text},signal:ctl.signal});
     if(error||!data||!Array.isArray(data.courses))return null;
     return data.courses.filter(c=>c.client||c.hd||c.ld||c.la);
   }catch(e){return null}finally{clearTimeout(tm)}
 }
-$('bParse').addEventListener('click',async()=>{
+let parseRun=0,touched=false;
+['eCli','eHd','eLd','eHa','eLa','eKm','eVeh'].forEach(id=>$(id).addEventListener('input',()=>{touched=true}));
+function fillEd(c){for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing)Object.assign(editing.c,c)}
+function parseNow(){
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
-  $('bParse').disabled=true;$('pStat').textContent='Lecture de la dictée…';
-  let res=await aiParse(text),via='Lu par Claude';
-  if(!res||!res.length){res=localParse(text);via='Lecture simple'+(navigator.onLine?' (Claude indisponible)':' (hors ligne)')}
-  $('bParse').disabled=false;
-  if(!res.length){$('pStat').textContent='Rien compris, essayez de reformuler.';return}
-  $('pStat').textContent=via+' · '+(res.length>1?res.length+' courses repérées, vérifiez-les une par une.':'course repérée, vérifiez puis enregistrez.')+' Dictée : « '+text+' »';
-  $('tx').value='';pending=res.slice(1);openEd(res[0],false);
-});
+  const run=++parseRun;
+  const loc=localParse(text);
+  $('tx').value='';
+  if(loc.length){pending=loc.slice(1);openEd(loc[0],false);touched=false}
+  $('pStat').textContent=(navigator.onLine&&sb?'Claude vérifie la lecture…':'Lecture simple (hors ligne)')+' · Dictée : « '+text+' »';
+  if(!navigator.onLine||!sb){if(!loc.length)$('pStat').textContent='Rien compris, essayez de reformuler.';return}
+  aiParse(text).then(res=>{
+    if(run!==parseRun)return;
+    if(!res||!res.length){$('pStat').textContent=(loc.length?'Lecture simple (Claude indisponible)':'Rien compris, essayez de reformuler.')+' · Dictée : « '+text+' »';return}
+    if(!editing||editing.existing||touched){$('pStat').textContent='Lu par Claude (vos corrections sont gardées) · Dictée : « '+text+' »';pending=pending.length?pending:res.slice(1);return}
+    if(!loc.length){pending=res.slice(1);openEd(res[0],false);touched=false}
+    else{fillEd(res[0]);pending=res.slice(1);updQueue()}
+    $('pStat').textContent='✓ Lu par Claude'+(res.length>1?' · '+res.length+' courses repérées':'')+' · Dictée : « '+text+' »';
+  });
+}
+$('bParse').addEventListener('click',parseNow);
 
 /* ---------- micro ---------- */
 let rec=null,listening=false,base='';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function setMicTxt(on){$('micTxt').innerHTML=(IOS&&!SR)?'<strong>Touchez puis parlez</strong>Touchez le bouton rouge, puis le micro 🎤 en bas du clavier. Touchez « Ajouter à la feuille » quand c’est fini.':on?'<strong>Appuyez et parlez</strong>Appuyez à nouveau pour arrêter, puis « Ajouter à la feuille ».':'<strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.'}
+function setMicTxt(on){$('micTxt').innerHTML=(IOS&&!SR)?'<strong>Touchez puis parlez</strong>Touchez le bouton rouge, puis le micro 🎤 en bas du clavier. Touchez « Ajouter à la feuille » quand c’est fini.':on?'<strong>Appuyez et parlez</strong>Appuyez à nouveau pour arrêter : la fiche se remplit toute seule.':'<strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.'}
 function setL(on){listening=on;$('micb').classList.toggle('on',on);$('micb').setAttribute('aria-label',on?'Arrêter la dictée':'Dicter une course')}
 $('micb').addEventListener('click',()=>{
   if(IOS&&!SR){const tx=$('tx');tx.focus();const n=tx.value.length;try{tx.setSelectionRange(n,n)}catch(e){}if(n&&!/\s$/.test(tx.value))tx.value+=' ';return}
@@ -499,7 +511,7 @@ $('micb').addEventListener('click',()=>{
   rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=true;
   base=$('tx').value?$('tx').value.replace(/\s*$/,' '):'';
   rec.onresult=e=>{let fin='',int='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+' ';else int+=r[0].transcript}base+=fin;$('tx').value=base+int};
-  rec.onstart=()=>setL(true);rec.onend=()=>{setL(false);$('tx').value=base.trim()};
+  rec.onstart=()=>setL(true);rec.onend=()=>{setL(false);$('tx').value=base.trim();if($('tx').value)parseNow()};
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('pStat').textContent='Micro refusé : touchez « Autoriser » quand le téléphone le demande, ou utilisez le micro 🎤 du clavier.'};
   try{rec.start()}catch(e){}
 });
