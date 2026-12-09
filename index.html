@@ -410,7 +410,7 @@ const LB='(?:^|[^\\p{L}\\d])',RB='(?![\\p{L}\\d])';
 const W=(src,f='iu')=>new RegExp(LB+'(?:'+src+')'+RB,f);
 const DEP=W("départ|depart|départs|depuis|prise en charge|pris en charge|prise|récupérée?|chargée?|partie? de");
 const ARR=W("arriver|arrive|arrivée|arrivées|arrivés?|arrivé|destination|déposée?|dépose|déposer|jusqu['’]à|jusqu['’]au|pour aller à|à destination de");
-const CONN=new RegExp("^(?:(?:à la|au|aux|à|a|de la|des|du|de|depuis|vers|pour|et|puis|ensuite|heures?|le|la|les|sur|en|chez|jusqu['’]à|jusqu['’]au)(?:\\s+|$)|[,;:.\\-]\\s*|[ldLD]['’]\\s*)+","iu");
+const CONN=new RegExp("^(?:(?:à la|au|aux|à|a|de la|des|du|de|depuis|vers|pour|et|puis|ensuite|heures?|sur|en|chez|jusqu['’]à|jusqu['’]au)(?:\\s+|$)|[,;:.\\-]\\s*|[ldLD]['’]\\s*)+","iu");
 const CONNEND=new RegExp("(?:\\s+(?:à la|à|a|au|aux|de|du|des|vers|pour|et|puis|ensuite|le|la|les|départ|arrivée)|\\s*[,;:.\\-]|\\s+[dl]['’])+$","iu");
 function cleanSeg(s,isClient){
   if(!s)return'';
@@ -461,6 +461,12 @@ function parseOne(raw){
     }
     else if(times.length){const p=t.split(/§\d/);client=ex?ex[1]:p[0];dep=p[1]||'';arr=p[2]||'';}
     else client=ex?ex[1]:t;
+  }
+  if(!d&&!a){ // "lieu pour lieu" placé après les heures
+    const tryS=s=>{const m=String(s||'').match(/^(.*?\S)\s(?:pour aller à|pour aller au|pour aller|pour|vers|jusqu['’]à|jusqu['’]au|direction)\s(.*\S.*)$/i);return m};
+    const cl=cleanSeg(dep),ca=cleanSeg(arr);
+    if(!cl&&ca){const m=tryS(arr.replace(/§\d/g,' '));if(m){dep=m[1];arr=m[2]}}
+    else if(cl&&!ca){const m=tryS(dep.replace(/§\d/g,' '));if(m){dep=m[1];arr=m[2]}}
   }
   return{client:cleanSeg(client,true),hd:times[0]||'',ld:cleanSeg(dep),ha:times[1]||'',la:cleanSeg(arr),km,veh:''};
 }
