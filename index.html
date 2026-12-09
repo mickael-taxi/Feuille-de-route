@@ -443,10 +443,10 @@ $('list').addEventListener('click',e=>{
   const c=day.courses.find(x=>x.id===b.dataset.id);if(c)openEd(c,true)});
 /* glisser vers la gauche pour supprimer */
 let sx=0,sy=0,scard=null,swiped=false;
-$('list').addEventListener('pointerdown',e=>{if(ro())return;const c=e.target.closest('.cr');if(!c)return;scard=c;sx=e.clientX;sy=e.clientY;swiped=false;c.style.transition='none';c.parentNode.classList.add('on')});
+$('list').addEventListener('pointerdown',e=>{if(ro())return;const c=e.target.closest('.cr');if(!c)return;scard=c;sx=e.clientX;sy=e.clientY;swiped=false});
 $('list').addEventListener('pointermove',e=>{if(!scard)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>10){scard.style.transform='';scard=null;return}
-  const base=scard.dataset.open==='1'?-110:0;const x=Math.max(-130,Math.min(0,base+dx));if(Math.abs(dx)>8)swiped=true;scard.style.transform='translateX('+x+'px)'});
-const swEnd=e=>{if(!scard)return;const c=scard;scard=null;c.style.transition='';const m=/-?\d+/.exec(c.style.transform||'');const x=m?+m[0]:0;
+  if(!swiped&&Math.abs(dx)<=10)return;if(!swiped){swiped=true;scard.style.transition='none';scard.parentNode.classList.add('on')}const base=scard.dataset.open==='1'?-110:0;const x=Math.max(-130,Math.min(0,base+dx));scard.style.transform='translateX('+x+'px)'});
+const swEnd=e=>{if(!scard)return;const c=scard;scard=null;if(!swiped)return;c.style.transition='';const m=/-?\d+/.exec(c.style.transform||'');const x=m?+m[0]:0;
   for(const o of $('list').querySelectorAll('.cr[data-open="1"]'))if(o!==c){o.style.transform='';o.dataset.open='';o.parentNode.classList.remove('on')}
   if(x<-60){c.style.transform='translateX(-110px)';c.dataset.open='1'}else{c.style.transform='';c.dataset.open='';setTimeout(()=>{if(c.dataset.open!=='1')c.parentNode.classList.remove('on')},220)}};
 $('list').addEventListener('pointerup',swEnd);$('list').addEventListener('pointercancel',swEnd);
