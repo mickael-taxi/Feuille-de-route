@@ -449,7 +449,15 @@ function parseOne(raw){
     client=ex?ex[1]:head;
   }else{
     const w=t.match(/^(.*?)\s(?:de|du|des|d['’]|depuis)\s(.+?)\s(?:à|au|aux|vers|jusqu['’]à)\s(?!§\d\s*$)(.+)$/i);
+    const pre=firstTime>=0?t.slice(0,firstTime):t;
+    const pw=pre.match(/^(.*?\S)\s(?:pour aller à|pour aller au|pour aller|pour|vers|jusqu['’]à|jusqu['’]au|direction)\s(.*\S.*)$/i);
     if(w&&!/§/.test(w[1])){client=ex?ex[1]:w[1];dep=w[2];arr=w[3]}
+    else if(pw&&!/^\s*(?:course|nouvelle course)?\s*$/i.test(pw[1])){
+      const left=pw[1].trim();const cm=left.match(/^([^,]+),\s*(.+)$/);
+      if(cm){client=cm[1];dep=cm[2]}
+      else{const tm=left.match(/^((?:(?:j['’]ai (?:pris|chargé|récupéré|emmené|amené)\s+)?(?:monsieur|madame|mademoiselle|mme|mlle|m\.)\s+\S+)|\S+)\s*(.*)$/i);client=tm?tm[1]:left;dep=tm?tm[2]:''}
+      arr=pw[2];
+    }
     else if(times.length){const p=t.split(/§\d/);client=ex?ex[1]:p[0];dep=p[1]||'';arr=p[2]||'';}
     else client=ex?ex[1]:t;
   }
