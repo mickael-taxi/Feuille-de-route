@@ -408,7 +408,7 @@ function normTimes(t){
 const LB='(?:^|[^\\p{L}\\d])',RB='(?![\\p{L}\\d])';
 const W=(src,f='iu')=>new RegExp(LB+'(?:'+src+')'+RB,f);
 const DEP=W("départ|depart|départs|depuis|prise en charge|pris en charge|prise|récupérée?|chargée?|partie? de");
-const ARR=W("arrivée|arrivées|arrivés?|arrivé|destination|déposée?|dépose|déposer|jusqu['’]à|jusqu['’]au|pour aller à|à destination de");
+const ARR=W("arriver|arrive|arrivée|arrivées|arrivés?|arrivé|destination|déposée?|dépose|déposer|jusqu['’]à|jusqu['’]au|pour aller à|à destination de");
 const CONN=new RegExp("^(?:(?:à la|au|aux|à|a|de la|des|du|de|depuis|vers|pour|et|puis|ensuite|heures?|le|la|les|sur|en|chez|jusqu['’]à|jusqu['’]au)(?:\\s+|$)|[,;:.\\-]\\s*|[ldLD]['’]\\s*)+","iu");
 const CONNEND=new RegExp("(?:\\s+(?:à la|à|a|au|aux|de|du|des|vers|pour|et|puis|ensuite|le|la|les|départ|arrivée)|\\s*[,;:.\\-]|\\s+[dl]['’])+$","iu");
 function cleanSeg(s,isClient){
@@ -471,11 +471,11 @@ $('bParse').addEventListener('click',async()=>{
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
   $('bParse').disabled=true;$('pStat').textContent='Lecture de la dictée…';
-  let res=await aiParse(text);
-  if(!res||!res.length)res=localParse(text);
+  let res=await aiParse(text),via='Lu par Claude';
+  if(!res||!res.length){res=localParse(text);via='Lecture simple'+(navigator.onLine?' (Claude indisponible)':' (hors ligne)')}
   $('bParse').disabled=false;
   if(!res.length){$('pStat').textContent='Rien compris, essayez de reformuler.';return}
-  $('pStat').textContent=res.length>1?res.length+' courses repérées, vérifiez-les une par une.':'Course repérée, vérifiez puis enregistrez.';
+  $('pStat').textContent=via+' · '+(res.length>1?res.length+' courses repérées, vérifiez-les une par une.':'course repérée, vérifiez puis enregistrez.')+' Dictée : « '+text+' »';
   $('tx').value='';pending=res.slice(1);openEd(res[0],false);
 });
 
