@@ -131,7 +131,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
     <p id="micTxt"><strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.</p>
   </div>
   <textarea id="tx" placeholder="Madame Martin, départ 8 h 30 de l'hôpital Mondor à Créteil, arrivée 9 h 10 rue de Rivoli Paris, 18 kilomètres"></textarea>
-  <p class="ex">Dites simplement : « Dupont, départ 8 h 30 Créteil, arrivée 9 h 10 Paris, 18 km ». Pas besoin de « monsieur » ou « madame ». Pour enchaîner, dites « nouvelle course ».</p>
+  <p class="ex">Dites-le comme vous voulez : le client, les lieux, les heures et les km. Plusieurs courses à la suite, c’est possible aussi.</p>
   <div class="row">
     <button class="btn pri" id="bParse">Ajouter à la feuille</button>
     <button class="btn" id="bManual">Saisie manuelle</button>
@@ -457,10 +457,22 @@ function parseOne(raw){
 function localParse(text){
   return text.split(/\b(?:course suivante|nouvelle course|autre course|deuxième course|troisième course)\b|\n+/i).map(s=>s.trim()).filter(s=>s.length>2).map(parseOne).filter(c=>c.client||c.hd||c.ld||c.la);
 }
-$('bParse').addEventListener('click',()=>{
+async function aiParse(text){
+  if(!sb||!navigator.onLine)return null;
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
+  try{
+    const{data,error}=await sb.functions.invoke('lire-course',{body:{text},signal:ctl.signal});
+    if(error||!data||!Array.isArray(data.courses))return null;
+    return data.courses.filter(c=>c.client||c.hd||c.ld||c.la);
+  }catch(e){return null}finally{clearTimeout(tm)}
+}
+$('bParse').addEventListener('click',async()=>{
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
-  const res=localParse(text);
+  $('bParse').disabled=true;$('pStat').textContent='Lecture de la dictée…';
+  let res=await aiParse(text);
+  if(!res||!res.length)res=localParse(text);
+  $('bParse').disabled=false;
   if(!res.length){$('pStat').textContent='Rien compris, essayez de reformuler.';return}
   $('pStat').textContent=res.length>1?res.length+' courses repérées, vérifiez-les une par une.':'Course repérée, vérifiez puis enregistrez.';
   $('tx').value='';pending=res.slice(1);openEd(res[0],false);
