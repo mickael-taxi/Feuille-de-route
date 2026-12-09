@@ -26,7 +26,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,.cond{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
 .wrap{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 120px}
 input,textarea,select,button{font:inherit;font-size:16px;color:inherit}
-input,textarea,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input,textarea,select{width:100%;max-width:100%;-webkit-appearance:none;appearance:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input[type=time],input[type=date]{display:block;min-width:0;text-align:left}
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--pen);outline-offset:1px}
 label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 .btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:10px 16px;cursor:pointer;font-weight:600}
@@ -130,7 +131,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
     </button>
     <p id="micTxt"><strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.</p>
   </div>
-  <textarea id="tx" placeholder="Madame Martin, départ 8 h 30 de l'hôpital Mondor à Créteil, arrivée 9 h 10 rue de Rivoli Paris, 18 kilomètres"></textarea>
+  <textarea id="tx" placeholder="Exemple : j'ai pris Dupont à la gare de Lyon vers 8 h et demie, déposé à Créteil vers 9 h, 18 bornes"></textarea>
   <p class="ex">Dites-le comme vous voulez : le client, les lieux, les heures et les km. Plusieurs courses à la suite, c’est possible aussi.</p>
   <div class="row">
     <button class="btn pri" id="bParse">Ajouter à la feuille</button>
