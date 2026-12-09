@@ -476,7 +476,7 @@ function localParse(text){
 let aiErr='';
 async function aiParse(text){
   if(!sb||!navigator.onLine)return null;
-  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),10000);
+  const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);
   try{
     const{data,error}=await sb.functions.invoke('lire-course',{body:{text},signal:ctl.signal});
     if(error){let m=error.message||'erreur';try{if(error.context&&error.context.json){const j=await error.context.json();if(j&&j.error)m=j.error}}catch(e){}aiErr=String(m).slice(0,160);return null}
