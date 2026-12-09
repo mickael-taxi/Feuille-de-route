@@ -1,1 +1,1 @@
-window.FR_CONFIG={url:'',key:''};
+window.FR_CONFIG={url:'https://rqodvyrgdileytywmaxc.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJxb2R2eXJnZGlsZXl0eXdtYXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MTg5NjMsImV4cCI6MjExMjM5NDk2M30.NVbPh1y__lWnMGNOS4LXJciUHzT4TsruPfQvIlKDiR4'};
