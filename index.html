@@ -19,7 +19,8 @@
    PICTURE: le gros bouton micro puis la feuille du jour qui se remplit
    COLOUR and TYPE: papier blanc, encre bleu stylo, rouge enregistrement ; Barlow Condensed + Inter
    LAYOUT: une colonne, en-tête du jour, micro, courses, actions en bas */
-:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0f1420);--card:light-dark(#fff,#171e2e);--ink:light-dark(#141a26,#e9ecf3);--mute:light-dark(#5d6575,#9aa3b5);--line:light-dark(#dcdfe6,#2a3347);--pen:light-dark(#1d3a8f,#8fb0ff);--penbg:light-dark(#e9eefb,#1b2744);--rec:#d6332a;--ok:light-dark(#1f7a4d,#6fd3a0)}
+:root{--bg:#fbfaf7;--card:#fff;--ink:#141a26;--mute:#5d6575;--line:#dcdfe6;--pen:#1d3a8f;--penbg:#e9eefb;--rec:#d6332a;--ok:#1f7a4d}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0f1420);--card:light-dark(#fff,#171e2e);--ink:light-dark(#141a26,#e9ecf3);--mute:light-dark(#5d6575,#9aa3b5);--line:light-dark(#dcdfe6,#2a3347);--pen:light-dark(#1d3a8f,#8fb0ff);--penbg:light-dark(#e9eefb,#1b2744);--rec:#d6332a;--ok:light-dark(#1f7a4d,#6fd3a0)}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 h1,h2,.cond{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
@@ -38,6 +39,8 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 </style>
 </head>
 <body>
+<div id="oops" hidden style="max-width:420px;margin:40px auto;padding:18px;font:16px/1.5 system-ui,sans-serif;color:#141a26;background:#fff;border:1px solid #dcdfe6;border-radius:14px"><strong>L'application n'a pas pu démarrer.</strong><br>Mettez à jour votre téléphone (Réglages, Général, Mise à jour logicielle), ou ouvrez le lien dans Chrome, puis réessayez.</div>
+<script>window.addEventListener('error',function(){var o=document.getElementById('oops'),a=document.getElementById('auth'),p=document.getElementById('app');if(o&&a&&p&&a.hidden&&p.hidden)o.hidden=false});setTimeout(function(){var o=document.getElementById('oops'),a=document.getElementById('auth'),p=document.getElementById('app');if(o&&a&&p&&a.hidden&&p.hidden)o.hidden=false},8000)</script>
 
 <style>
 .auth{max-width:420px;margin:0 auto;padding:40px 18px}
@@ -201,7 +204,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
 const newId=()=>(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));
@@ -242,7 +245,7 @@ $('bOut').addEventListener('click',async()=>{try{await sb.auth.signOut()}catch(e
 
 async function start(session){
   const uid=session.user.id;
-  me=LS.get('fr:'+uid+':me')||{id:uid,nom:session.user.user_metadata?.nom||'',role:'chauffeur',vehicule:'',signature:''};
+  me=LS.get('fr:'+uid+':me')||{id:uid,nom:(session.user.user_metadata||{}).nom||'',role:'chauffeur',vehicule:'',signature:''};
   view=me;$('auth').hidden=true;$('app').hidden=false;showMe();
   await loadDay(today());
   try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
@@ -362,7 +365,7 @@ $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 const F={client:'eCli',hd:'eHd',ld:'eLd',ha:'eHa',la:'eLa',km:'eKm',veh:'eVeh'};
 function openEd(c,existing){
   editing={c:Object.assign({id:newId()},c),existing};
-  for(const k in F)$(F[k]).value=editing.c[k]??'';
+  for(const k in F)$(F[k]).value=(editing.c[k]==null?'':editing.c[k]);
   if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
   $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
   $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
@@ -391,17 +394,17 @@ const pad2p=n=>String(n).padStart(2,'0');
 const NB={zéro:0,une:1,un:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,'dix-sept':17,'dix-huit':18,'dix-neuf':19,vingt:20,'vingt-et-une':21,'vingt et une':21,'vingt-et-un':21,'vingt et un':21,'vingt-deux':22,'vingt-trois':23,trente:30,'trente-cinq':35,quarante:40,'quarante-cinq':45,cinquante:50,'cinquante-cinq':55,'vingt-cinq':25,'dix-cinq':15};
 const NBW=Object.keys(NB).sort((a,b)=>b.length-a.length).map(w=>w.replace(/[-\s]/g,'[-\\s]')).join('|');
 function hmP(h,m){h=+h;m=+(m||0);if(isNaN(h)||h>23||m>59)return'';return pad2p(h)+':'+pad2p(m)}
-const nbv=w=>NB[w.toLowerCase().replace(/\s+/g,' ')]??NB[w.toLowerCase().replace(/\s+/g,'-')];
+const nbv=w=>{const a=NB[w.toLowerCase().replace(/\s+/g,' ')];return a!=null?a:NB[w.toLowerCase().replace(/\s+/g,'-')]};
 function normTimes(t){
   t=t.replace(/\bmidi\b/gi,'12h').replace(/\bminuit\b/gi,'0h');
   // "huit heures trente" -> 8h30 ; "huit heures" -> 8h
-  t=t.replace(new RegExp('\\b('+NBW+')\\s+heures?(?:\\s+('+NBW+'))?\\b','gi'),(m,h,mi)=>{const H=nbv(h);const M=mi?nbv(mi):0;return (H??h)+'h'+(mi&&M!=null?pad2p(M):'')});
+  t=t.replace(new RegExp('\\b('+NBW+')\\s+heures?(?:\\s+('+NBW+'))?\\b','gi'),(m,h,mi)=>{const H=nbv(h);const M=mi?nbv(mi):0;return (H!=null?H:h)+'h'+(mi&&M!=null?pad2p(M):'')});
   t=t.replace(/(\d{1,2})\s*h(?:eures?)?\s*et quart/gi,'$1h15').replace(/(\d{1,2})\s*h(?:eures?)?\s*et demie?/gi,'$1h30').replace(/(\d{1,2})\s*h(?:eures?)?\s*moins le quart/gi,(m,h)=>(+h-1)+'h45').replace(/(\d{1,2})\s*h(?:eures?)?\s*moins (\d{1,2})/gi,(m,h,mi)=>(+h-1)+'h'+pad2p(60-mi));
   // "14 heures de l'après-midi" etc.
   t=t.replace(/(\d{1,2})h(\d{0,2})\s*(?:de l'après-midi|de l’après-midi|du soir)/gi,(m,h,mi)=>((+h<12?+h+12:+h))+'h'+mi);
   return t;
 }
-const LB='(?<![\\p{L}\\d])',RB='(?![\\p{L}\\d])';
+const LB='(?:^|[^\\p{L}\\d])',RB='(?![\\p{L}\\d])';
 const W=(src,f='iu')=>new RegExp(LB+'(?:'+src+')'+RB,f);
 const DEP=W("départ|depart|départs|depuis|prise en charge|pris en charge|prise|récupérée?|chargée?|partie? de");
 const ARR=W("arrivée|arrivées|arrivés?|arrivé|destination|déposée?|dépose|déposer|jusqu['’]à|jusqu['’]au|pour aller à|à destination de");
