@@ -16,26 +16,29 @@
 <style>
 /* VOICE: outil de travail calme, rapide, lisible en voiture à l'arrêt
    IDEA: le carnet de feuilles de route rempli au stylo bille bleu
-   PICTURE: le gros bouton micro puis la feuille du jour qui se remplit
-   COLOUR and TYPE: papier blanc, encre bleu stylo, rouge enregistrement ; Barlow Condensed + Inter
-   LAYOUT: une colonne, en-tête du jour, micro, courses, actions en bas */
-:root{--bg:#fbfaf7;--card:#fff;--ink:#141a26;--mute:#5d6575;--line:#dcdfe6;--pen:#1d3a8f;--penbg:#e9eefb;--rec:#d6332a;--ok:#1f7a4d}
-@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0f1420);--card:light-dark(#fff,#171e2e);--ink:light-dark(#141a26,#e9ecf3);--mute:light-dark(#5d6575,#9aa3b5);--line:light-dark(#dcdfe6,#2a3347);--pen:light-dark(#1d3a8f,#8fb0ff);--penbg:light-dark(#e9eefb,#1b2744);--rec:#d6332a;--ok:light-dark(#1f7a4d,#6fd3a0)}}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+   PICTURE: le gros bouton micro rouge sous le pouce, la feuille du jour au-dessus
+   COLOUR and TYPE: papier blanc, encre bleu stylo, rouge enregistrement ; nuit bleu profond ; Barlow Condensed + Inter
+   LAYOUT: barre du jour en haut, courses, micro fixe en bas, trois onglets */
+:root{--bg:#f6f5f1;--card:#fff;--ink:#141a26;--mute:#5d6575;--line:#dfe2e8;--pen:#1d3a8f;--pen2:#1d3a8f;--penbg:#e9eefb;--rec:#d6332a;--ok:#1f7a4d;--shadow:0 6px 24px rgba(20,26,38,.10);color-scheme:light}
+:root[data-theme=dark]{--bg:#0d1220;--card:#161e30;--ink:#e9ecf3;--mute:#9aa3b5;--line:#28324a;--pen:#9db8ff;--pen2:#3556c4;--penbg:#1a2542;--rec:#e0483e;--ok:#6fd3a0;--shadow:0 6px 24px rgba(0,0,0,.45);color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.cond{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
-.wrap{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 120px}
-input,textarea,select,button{font:inherit;font-size:16px;color:inherit}
-input,textarea,select{width:100%;max-width:100%;-webkit-appearance:none;appearance:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input,textarea,select,button{font:inherit;font-size:17px;color:inherit}
+input,textarea,select{width:100%;max-width:100%;-webkit-appearance:none;appearance:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:50px}
 input[type=time],input[type=date]{display:block;min-width:0;text-align:left}
 input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--pen);outline-offset:1px}
-label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
-.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:10px 16px;cursor:pointer;font-weight:600}
-.btn.pri{background:#1d3a8f;color:#fff;border-color:#1d3a8f}
+input:disabled{opacity:.7}
+label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
+.btn{min-height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px 16px;cursor:pointer;font-weight:600;color:var(--ink)}
+.btn.pri{background:var(--pen2);color:#fff;border-color:var(--pen2)}
+.btn.ghost{background:transparent}
 .btn:disabled{opacity:.5}
-.sync{font-size:13px;color:var(--mute);margin-top:6px}
+.btn.del{color:var(--rec)}
+.sync{font-size:14px;color:var(--mute);margin-top:6px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row .btn{flex:1 1 140px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -67,139 +70,218 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
   </form>
 </section>
 
-<div class="wrap" id="app" hidden>
-
+<div id="app" hidden>
 <style>
-.top{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-.top h1{font-size:38px;line-height:1.05;margin:0;color:var(--pen)}
-.top .d{color:var(--mute);font-size:15px}
-.who{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
-.who .btn{min-height:36px;padding:6px 12px;font-size:14px}
-.head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
-@media(max-width:600px){.head{grid-template-columns:repeat(2,minmax(0,1fr))}.head .wide{grid-column:1/-1}}
-.view{background:#1d3a8f;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.view .btn{background:#fff;color:#1d3a8f;border:0}
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(env(safe-area-inset-top) + 8px) max(4vw,12px) 8px;border-bottom:1px solid var(--line)}
+.bar .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:6px}
+.nav{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.nav svg{width:22px;height:22px}
+.dt{position:relative;text-align:center;line-height:1.15}
+.dt strong{display:block;font-family:"Barlow Condensed",sans-serif;font-size:26px;color:var(--pen)}
+.dt span{font-size:14px;color:var(--mute)}
+.dt input{position:absolute;inset:0;opacity:0;min-height:0;cursor:pointer}
+.main{max-width:640px;margin:0 auto;padding:12px max(4vw,12px) calc(env(safe-area-inset-bottom) + 190px)}
+.view{background:var(--pen2);color:#fff;border-radius:14px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.view .btn{background:#fff;color:#1d3a8f;border:0;min-height:40px}
+.sum{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.5fr);gap:8px;margin-bottom:12px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.sum b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:clamp(22px,7vw,28px);line-height:1.05;white-space:nowrap}
+.sum span{font-size:13px;color:var(--mute)}
+.sum div:last-child b{font-size:clamp(18px,5.6vw,26px);padding-top:3px}
+.svc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.svc label{margin-bottom:3px}
 </style>
-<div class="top">
-  <div><h1>Feuille de route</h1><div class="d" id="dLong"></div></div>
-  <div class="who"><span id="meName"></span><button class="btn" id="bOut">Déconnexion</button></div>
-</div>
+<header class="bar">
+  <div class="in">
+    <button class="nav" id="dPrev" aria-label="Jour précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="dt"><strong id="dLong"></strong><span id="dSub">Touchez pour choisir une date</span><input type="date" id="fDate" aria-label="Choisir la date"></div>
+    <button class="nav" id="dNext" aria-label="Jour suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</header>
 
-<style>
-.boss{margin-bottom:16px}
-.boss h2{font-size:24px;margin:0 0 4px}
-.boss table{width:100%;border-collapse:collapse;margin-top:8px}
-.boss td,.boss th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
-.boss th{font-size:13px;color:var(--mute);font-weight:500}
-.boss .num{text-align:right;white-space:nowrap}
-.boss .btn{min-height:36px;padding:6px 12px;font-size:14px}
-.code{font-family:"Barlow Condensed",sans-serif;font-size:22px;color:var(--pen);letter-spacing:.04em}
-</style>
-<section class="card boss" id="boss" hidden>
-  <h2>Mes chauffeurs</h2>
-  <div class="sync">Code entreprise à donner à un nouveau chauffeur : <span class="code" id="bCode">…</span></div>
-  <div class="row" style="margin-top:10px"><button class="btn pri" id="bExp">Exporter toutes les feuilles du mois (PDF)</button></div>
-  <div class="sync" id="expStat" aria-live="polite">Un dossier par chauffeur, une feuille par jour, prêt à ranger dans Dropbox ou Google Drive.</div>
-  <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th></th></tr></thead><tbody id="bRows"></tbody></table>
-</section>
-
+<main class="main">
 <div class="view" id="viewBar" hidden><span id="viewTxt"></span><button class="btn" id="bBack">Revenir à ma feuille</button></div>
 
-<div class="head">
-  <div class="wide"><label for="fDate">Date</label><input type="date" id="fDate"></div>
-  <div class="wide"><label for="fChauf">Chauffeur</label><input id="fChauf" autocomplete="name"></div>
-  <div><label for="fDeb">Début de service</label><input type="time" id="fDeb"></div>
-  <div><label for="fFin">Fin de service</label><input type="time" id="fFin"></div>
-  <div class="wide"><label for="fVeh">Véhicule par défaut</label><input id="fVeh" placeholder="ex. AB-123-CD"></div>
-</div>
-<div class="sync" id="sync" aria-live="polite"></div>
-
+<!-- ===== Onglet : Ma feuille ===== -->
+<section id="tabFeuille">
+  <div class="sum"><div><b id="sN">0</b><span>courses</span></div><div><b id="sK">0</b><span>km</span></div><div><b id="sH">–</b><span>service</span></div></div>
+  <div class="svc">
+    <div><label for="fDeb">Début de service</label><input type="time" id="fDeb"></div>
+    <div><label for="fFin">Fin de service</label><input type="time" id="fFin"></div>
+  </div>
 <style>
-.dict{margin:18px 0;background:var(--penbg);border-radius:18px;padding:18px;display:grid;gap:12px}
-.mic{display:flex;align-items:center;gap:14px}
-.micb{width:84px;height:84px;flex:none;border-radius:50%;border:0;background:var(--rec);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 18px rgba(214,51,42,.35)}
-.micb svg{width:36px;height:36px}
-.micb.on{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(214,51,42,.15)}}
-.mic p{margin:0;font-size:15px}
-.mic strong{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;line-height:1.1}
-#tx{min-height:96px;resize:vertical}
-.ex{font-size:13px;color:var(--mute);margin:0}
+.lh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:4px 0 8px}
+.lh h2{font-size:26px;margin:0}
+.lh span{color:var(--mute);font-size:14px}
+.list{display:grid;gap:10px}
+.sw{position:relative;border-radius:16px;overflow:hidden}
+.sw .xdel{position:absolute;inset:0 0 0 auto;width:130px;padding-left:20px;border:0;border-radius:16px;background:var(--rec);color:#fff;font-weight:700;cursor:pointer;visibility:hidden}
+.sw.on .xdel{visibility:visible}
+.cr{position:relative;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px 12px;cursor:pointer;text-align:left;width:100%;transition:transform .2s ease;touch-action:pan-y}
+.cr .t{font-family:"Barlow Condensed",sans-serif;font-size:24px;line-height:1.05;color:var(--pen);white-space:nowrap}
+.cr .t small{display:block;font-size:17px;color:var(--mute)}
+.cr .n{font-weight:600}
+.cr .w{font-size:15px;color:var(--mute)}
+.cr .k{white-space:nowrap;font-weight:600;text-align:right}
+.empty{border:1.5px dashed var(--line);border-radius:16px;padding:28px 18px;text-align:center;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-family:"Barlow Condensed",sans-serif;font-size:24px;margin-bottom:4px}
+.hint{font-size:13px;color:var(--mute);text-align:center;margin:10px 0 0}
+.out{margin-top:18px;display:grid;gap:10px}
 </style>
-<section class="dict" id="dict">
-  <div class="mic">
-    <button class="micb" id="micb" aria-label="Dicter une course" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-    </button>
-    <p id="micTxt"><strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.</p>
-  </div>
-  <textarea id="tx" placeholder="Exemple : j'ai pris Dupont à la gare de Lyon vers 8 h et demie, déposé à Créteil vers 9 h, 18 bornes"></textarea>
-  <p class="ex">Dites-le comme vous voulez : le client, les lieux, les heures et les km. Plusieurs courses à la suite, c’est possible aussi.</p>
-  <div class="row">
-    <button class="btn pri" id="bParse">Ajouter à la feuille</button>
-    <button class="btn" id="bManual">Saisie manuelle</button>
-  </div>
+  <div class="lh"><h2>Courses du jour</h2><span id="tot"></span></div>
   <div class="sync" id="pStat" aria-live="polite"></div>
+  <div class="sync" id="queue"></div>
+  <div class="list" id="list"></div>
+  <p class="hint" id="swHint">Faites glisser une course vers la gauche pour la supprimer.</p>
+  <section class="out">
+    <button class="btn" id="bPdf">Télécharger la feuille du jour (PDF)</button>
+    <button class="btn" id="bShare" hidden>Envoyer la feuille (mail, WhatsApp…)</button>
+    <div class="sync" id="oStat" aria-live="polite"></div>
+  </section>
+  <div class="sync" id="sync" aria-live="polite"></div>
 </section>
 
+<!-- ===== Onglet : Équipe (patron) ===== -->
 <style>
-.ed{background:var(--card);border:2px solid var(--pen);border-radius:14px;padding:14px;margin-bottom:18px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.ed h2{grid-column:1/-1;margin:0;font-size:24px;color:var(--pen)}
-.ed .c6{grid-column:1/-1}.ed .c2{grid-column:span 2}.ed .c4{grid-column:span 4}.ed .c3{grid-column:span 3}
-@media(max-width:600px){.ed .c2,.ed .c4{grid-column:span 3}.ed .c3{grid-column:1/-1}}
-.ed .row{grid-column:1/-1}
-.btn.del{color:var(--rec)}
+.boss h2{font-size:26px;margin:0 0 4px}
+.boss table{width:100%;border-collapse:collapse;margin-top:10px}
+.boss td,.boss th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:16px}
+.boss th{font-size:13px;color:var(--mute);font-weight:500}
+.boss .num{text-align:right;white-space:nowrap}
+.boss .btn{min-height:40px;padding:6px 12px;font-size:15px}
+.code{font-family:"Barlow Condensed",sans-serif;font-size:24px;color:var(--pen);letter-spacing:.04em}
+.stack{display:grid;gap:12px}
 </style>
+<section id="tabEquipe" hidden>
+  <div class="stack">
+    <div class="card boss" id="boss">
+      <h2>Mes chauffeurs</h2>
+      <div class="sync">Choisissez le jour avec les flèches en haut.</div>
+      <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th></th></tr></thead><tbody id="bRows"></tbody></table>
+    </div>
+    <div class="card boss">
+      <h2>Export du mois</h2>
+      <div class="sync">Un dossier par chauffeur, une feuille par jour, prêt à ranger dans Dropbox ou Google Drive. Le mois exporté est celui du jour affiché.</div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="bExp">Exporter les feuilles du mois (PDF)</button></div>
+      <div class="sync" id="expStat" aria-live="polite"></div>
+    </div>
+    <div class="card boss">
+      <h2>Nouveau chauffeur</h2>
+      <div class="sync">Envoyez-lui le lien de l'appli et ce code entreprise :</div>
+      <div class="code" id="bCode">…</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Onglet : Réglages ===== -->
+<style>
+.set{display:grid;gap:14px}
+.set h2{font-size:26px;margin:0}
+.pad{position:relative;height:160px;border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--penbg);border-color:var(--pen);color:var(--pen)}
+</style>
+<section id="tabReglages" hidden>
+  <div class="set">
+    <div class="card set">
+      <h2>Mon profil</h2>
+      <div class="sync" id="meName" style="margin:0"></div>
+      <div><label for="fChauf">Nom affiché sur la feuille</label><input id="fChauf" autocomplete="name"></div>
+      <div><label for="fVeh">Véhicule par défaut</label><input id="fVeh" placeholder="ex. AB-123-CD"></div>
+    </div>
+    <div class="card set" id="sigBox">
+      <h2>Signature</h2>
+      <div class="pad"><canvas id="pad"></canvas></div>
+      <div class="row"><button class="btn" id="sClear">Effacer</button><button class="btn pri" id="sSave">Garder cette signature</button></div>
+      <div class="sync" id="sStat" style="margin:0">Elle sera reprise automatiquement sur chaque feuille.</div>
+    </div>
+    <div class="card set">
+      <h2>Affichage</h2>
+      <div class="seg" role="group" aria-label="Thème"><button data-th="auto">Auto</button><button data-th="light">Clair</button><button data-th="dark">Sombre</button></div>
+      <div class="sync" style="margin:0">Auto : sombre de 20 h à 7 h, clair le reste de la journée.</div>
+    </div>
+    <button class="btn del" id="bOut">Déconnexion</button>
+  </div>
+</section>
+</main>
+
+<!-- ===== Micro fixe + zone de dictée ===== -->
+<style>
+.dock{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 64px);z-index:30;pointer-events:none}
+.dock .in{max-width:640px;margin:0 auto;padding:0 max(4vw,12px);display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px}
+.dock .side{pointer-events:auto;min-height:52px;border-radius:26px;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);font-weight:600;cursor:pointer;color:var(--ink);padding:0 14px;font-size:15px}
+.micb{pointer-events:auto;width:88px;height:88px;border-radius:50%;border:4px solid var(--bg);background:var(--rec);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 8px 24px rgba(214,51,42,.45)}
+.micb svg{width:38px;height:38px}
+.micb.on{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 16px rgba(214,51,42,.18)}}
+.dict{pointer-events:auto;grid-column:1/-1;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:14px;display:grid;gap:10px;margin-bottom:4px}
+.dict .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dict strong{font-family:"Barlow Condensed",sans-serif;font-size:22px}
+.dict .x{border:0;background:none;color:var(--mute);font-size:15px;cursor:pointer;padding:6px}
+#tx{min-height:90px;resize:none}
+.ex{font-size:13px;color:var(--mute);margin:0}
+</style>
+<div class="dock" id="dock">
+  <div class="in">
+    <section class="dict" id="dict" hidden>
+      <div class="top"><strong id="micTxt">Dictez votre course</strong><button class="x" id="dClose" type="button">Fermer</button></div>
+      <textarea id="tx" placeholder="Exemple : j'ai pris Dupont à la gare de Lyon vers 8 h et demie, déposé à Créteil vers 9 h, 18 bornes"></textarea>
+      <p class="ex">Dites-le comme vous voulez : client, lieux, heures, km. Plusieurs courses d'affilée : dites « nouvelle course ».</p>
+      <button class="btn pri" id="bParse">Ajouter à la feuille</button>
+    </section>
+    <button class="side" id="bWrite" type="button">Écrire</button>
+    <button class="micb" id="micb" aria-label="Dicter une course">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <button class="side" id="bManual" type="button">+ Manuel</button>
+  </div>
+</div>
+
+<!-- ===== Onglets ===== -->
+<style>
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar .in{max-width:640px;margin:0 auto;display:flex}
+.tabbar button{flex:1;min-height:60px;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;display:grid;place-items:center;gap:2px;cursor:pointer;padding:6px 0}
+.tabbar svg{width:24px;height:24px}
+.tabbar button[aria-selected=true]{color:var(--pen)}
+</style>
+<nav class="tabbar" aria-label="Navigation">
+  <div class="in" role="tablist">
+    <button data-tab="Feuille" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Ma feuille</button>
+    <button data-tab="Equipe" id="tEquipe" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2.2 3 5"/></svg>Équipe</button>
+    <button data-tab="Reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>Réglages</button>
+  </div>
+</nav>
+
+<!-- ===== Fiche de vérification (tiroir) ===== -->
+<style>
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(10,14,24,.45)}
+.ed{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:640px;margin:0 auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);padding:10px 16px calc(env(safe-area-inset-bottom) + 16px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;max-height:92vh;overflow-y:auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.6}}
+.ed .grip{grid-column:1/-1;width:44px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 0}
+.ed h2{grid-column:1/-1;margin:0;font-size:26px;color:var(--pen)}
+.ed .c6{grid-column:1/-1}.ed .c2{grid-column:span 2}.ed .c4{grid-column:span 4}.ed .c3{grid-column:span 3}
+.ed .row{grid-column:1/-1}
+.ed .btn.pri{flex:2 1 200px;min-height:56px;font-size:18px}
+.toast{white-space:nowrap;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:60;background:var(--ok);color:#fff;font-weight:600;padding:12px 18px;border-radius:24px;box-shadow:var(--shadow);animation:up .2s ease-out}
+:root[data-theme=dark] .toast{color:#0d1220}
+</style>
+<div class="scrim" id="scrim" hidden></div>
 <form class="ed" id="ed" hidden>
+  <div class="grip"></div>
   <h2 id="edT">Vérifier la course</h2>
   <div class="c6"><label for="eCli">Nom du client</label><input id="eCli"></div>
-  <div class="c2"><label for="eHd">Heure départ</label><input type="time" id="eHd"></div>
+  <div class="c2"><label for="eHd">Départ</label><input type="time" id="eHd"></div>
   <div class="c4"><label for="eLd">Lieu de départ</label><input id="eLd"></div>
-  <div class="c2"><label for="eHa">Heure arrivée</label><input type="time" id="eHa"></div>
+  <div class="c2"><label for="eHa">Arrivée</label><input type="time" id="eHa"></div>
   <div class="c4"><label for="eLa">Lieu d'arrivée</label><input id="eLa"></div>
   <div class="c3"><label for="eKm">Kilomètres</label><input id="eKm" inputmode="decimal"></div>
   <div class="c3"><label for="eVeh">Véhicule</label><input id="eVeh"></div>
-  <div class="row"><button class="btn pri" type="submit">Enregistrer</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
+  <div class="row"><button class="btn pri" type="submit">Valider</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
 </form>
-<div id="queue" class="sync"></div>
-
-<style>
-.lh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:8px 0}
-.lh h2{font-size:26px;margin:0}
-.lh span{color:var(--mute);font-size:15px;white-space:nowrap}
-.list{display:grid;gap:10px}
-.cr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 12px;cursor:pointer;text-align:left;width:100%}
-.cr:hover{border-color:var(--pen)}
-.cr .t{font-family:"Barlow Condensed",sans-serif;font-size:22px;line-height:1.1;color:var(--pen);white-space:nowrap}
-.cr .t small{display:block;font-size:16px;color:var(--mute)}
-.cr .n{font-weight:600}
-.cr .w{font-size:14px;color:var(--mute)}
-.cr .k{white-space:nowrap;font-weight:600;text-align:right}
-.empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mute)}
-</style>
-<div class="lh"><h2>Courses du jour</h2><span id="tot"></span></div>
-<div class="list" id="list"></div>
-
-<style>
-.sig{margin-top:22px}
-.sig h2{font-size:22px;margin:0 0 8px}
-.pad{position:relative;height:150px;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none}
-.pad canvas{position:absolute;inset:0;width:100%;height:100%}
-.sig .row{margin-top:10px}
-.out{margin-top:22px;display:grid;gap:10px}
-</style>
-<section class="card sig" id="sigBox">
-  <h2>Signature</h2>
-  <div class="pad"><canvas id="pad"></canvas></div>
-  <div class="row"><button class="btn" id="sClear">Effacer</button><button class="btn" id="sSave">Garder cette signature</button></div>
-  <div class="sync" id="sStat">Elle sera reprise automatiquement sur chaque feuille.</div>
-</section>
-<section class="out">
-  <button class="btn pri" id="bPdf">Télécharger la feuille en PDF</button>
-  <button class="btn" id="bShare" hidden>Envoyer le PDF (mail, WhatsApp…)</button>
-  <div class="sync" id="oStat" aria-live="polite"></div>
-</section>
-
+<div class="toast" id="toast" role="status" hidden></div>
 </div>
 <script src="config.js"></script>
 <script src="supabase.min.js"></script>
@@ -257,7 +339,7 @@ async function start(session){
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
 }
-function showMe(){$('meName').textContent=(me.nom||'')+(me.role==='patron'?' · patron':'');$('boss').hidden=me.role!=='patron'}
+function showMe(){$('meName').textContent='Connecté'+(me.nom?' : '+me.nom:'')+(me.role==='patron'?' · compte patron':' · compte chauffeur');$('tEquipe').hidden=me.role!=='patron'}
 
 /* ---------- synchronisation ---------- */
 function ops(){return LS.get(K('ops'))||[]}
@@ -320,34 +402,77 @@ function pushProfil(){LS.set(K('me'),me);queue({t:'profil',key:'p',d:{nom:me.nom
 function sorted(){return [...day.courses].sort((a,b)=>(a.hd||'99').localeCompare(b.hd||'99'))}
 function autoDeb(){const t=day.courses.map(c=>c.hd).filter(Boolean).sort();return t[0]||''}
 function autoFin(){const t=day.courses.map(c=>c.ha||c.hd).filter(Boolean).sort();return t[t.length-1]||''}
+function dayLabel(date){
+  const [y,m,d]=date.split('-').map(Number);const dt=new Date(y,m-1,d);
+  const t=today(),diff=Math.round((dt-new Date(t.slice(0,4),t.slice(5,7)-1,t.slice(8,10)))/864e5);
+  const main=dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'short'});
+  const sub=diff===0?"Aujourd'hui":diff===-1?'Hier':diff===1?'Demain':dt.toLocaleDateString('fr-FR',{year:'numeric'});
+  return[main.charAt(0).toUpperCase()+main.slice(1),sub];
+}
 function renderAll(){
   const r=ro();
-  $('fDate').value=day.date;$('dLong').textContent=fmtLong(day.date);
-  $('fChauf').value=view.nom||'';$('fVeh').value=view.vehicule||'';
+  $('fDate').value=day.date;const[l1,l2]=dayLabel(day.date);$('dLong').textContent=l1;$('dSub').textContent=l2;
+  $('fChauf').value=me.nom||'';$('fVeh').value=me.vehicule||'';
   $('fDeb').value=day.debut;$('fFin').value=day.fin;
-  for(const id of['fChauf','fVeh','fDeb','fFin'])$(id).disabled=r;
-  $('dict').hidden=$('sigBox').hidden=r;
+  for(const id of['fDeb','fFin'])$(id).disabled=r;
+  $('dock').hidden=r;
   $('viewBar').hidden=!r;$('viewTxt').textContent=r?'Feuille de '+(view.nom||'chauffeur')+' · lecture seule':'';
-  if(r){$('ed').hidden=true;editing=null}
+  if(r&&editing){closeEdNow()}
   renderList();status();
 }
 function renderList(){
   const cs=sorted();
   const km=cs.reduce((s,c)=>s+(parseFloat(String(c.km).replace(',','.'))||0),0);
-  $('tot').textContent=cs.length?cs.length+' course'+(cs.length>1?'s':'')+' · '+km.toLocaleString('fr-FR')+' km':'';
-  $('list').innerHTML=cs.length?cs.map(c=>`<button class="cr" data-id="${esc(c.id)}">
+  $('sN').textContent=cs.length;$('sK').textContent=km.toLocaleString('fr-FR');
+  const d0=day.debut||autoDeb(),d1=day.fin||autoFin();$('sH').textContent=d0&&d1?d0.replace(':','h')+'–'+d1.replace(':','h'):'–';
+  $('tot').textContent=ro()?'Lecture seule':'';
+  $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}</div></button>`).join('')
-    :'<div class="empty">Aucune course pour ce jour.'+(ro()?'':' Dictez la première ci-dessus.')+'</div>';
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}</div></button></div>`).join('')
+    :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.':'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
+  $('swHint').hidden=!cs.length||ro();
   $('fDeb').placeholder=autoDeb();$('fFin').placeholder=autoFin();
 }
-$('list').addEventListener('click',e=>{if(ro())return;const b=e.target.closest('.cr');if(!b)return;const c=day.courses.find(x=>x.id===b.dataset.id);if(c)openEd(c,true)});
+$('list').addEventListener('click',e=>{
+  if(ro())return;
+  const d=e.target.closest('[data-del]');if(d){delCourse(d.dataset.del);toast('Course supprimée');return}
+  const b=e.target.closest('.cr');if(!b)return;
+  if(swiped){swiped=false;return}
+  if(b.dataset.open==='1'){b.style.transform='';b.dataset.open='';setTimeout(()=>b.parentNode.classList.remove('on'),220);return}
+  const c=day.courses.find(x=>x.id===b.dataset.id);if(c)openEd(c,true)});
+/* glisser vers la gauche pour supprimer */
+let sx=0,sy=0,scard=null,swiped=false;
+$('list').addEventListener('pointerdown',e=>{if(ro())return;const c=e.target.closest('.cr');if(!c)return;scard=c;sx=e.clientX;sy=e.clientY;swiped=false;c.style.transition='none';c.parentNode.classList.add('on')});
+$('list').addEventListener('pointermove',e=>{if(!scard)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>10){scard.style.transform='';scard=null;return}
+  const base=scard.dataset.open==='1'?-110:0;const x=Math.max(-130,Math.min(0,base+dx));if(Math.abs(dx)>8)swiped=true;scard.style.transform='translateX('+x+'px)'});
+const swEnd=e=>{if(!scard)return;const c=scard;scard=null;c.style.transition='';const m=/-?\d+/.exec(c.style.transform||'');const x=m?+m[0]:0;
+  for(const o of $('list').querySelectorAll('.cr[data-open="1"]'))if(o!==c){o.style.transform='';o.dataset.open='';o.parentNode.classList.remove('on')}
+  if(x<-60){c.style.transform='translateX(-110px)';c.dataset.open='1'}else{c.style.transform='';c.dataset.open='';setTimeout(()=>{if(c.dataset.open!=='1')c.parentNode.classList.remove('on')},220)}};
+$('list').addEventListener('pointerup',swEnd);$('list').addEventListener('pointercancel',swEnd);
 
 /* ---------- en-tête ---------- */
-$('fDate').addEventListener('change',e=>{if(e.target.value){loadDay(e.target.value);if(me.role==='patron')loadBoss()}});
-$('fChauf').addEventListener('change',e=>{me.nom=e.target.value.trim();view=me;showMe();pushProfil()});
-$('fVeh').addEventListener('change',e=>{me.vehicule=e.target.value.trim();view=me;pushProfil()});
+function goDay(date){loadDay(date);if(me.role==='patron')loadBoss()}
+$('fDate').addEventListener('change',e=>{if(e.target.value)goDay(e.target.value)});
+function shiftDay(n){const [y,m,d]=day.date.split('-').map(Number);const dt=new Date(y,m-1,d+n);goDay(dt.getFullYear()+'-'+pad2(dt.getMonth()+1)+'-'+pad2(dt.getDate()))}
+$('dPrev').addEventListener('click',()=>shiftDay(-1));$('dNext').addEventListener('click',()=>shiftDay(1));
+/* onglets */
+function showTab(t){for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
+  for(const s of['Feuille','Equipe','Reglages'])$('tab'+s).hidden=s!==t;
+  $('dock').hidden=t!=='Feuille'||ro();window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30)}
+for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.addEventListener('click',()=>showTab(b.dataset.tab));
+/* thème */
+let thMode=LS.get('fr:theme')||'auto';
+function applyTheme(){const h=new Date().getHours();const dark=thMode==='dark'||(thMode==='auto'&&(h>=20||h<7));
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0d1220':'#f6f5f1';
+  for(const b of document.querySelectorAll('[data-th]'))b.setAttribute('aria-pressed',b.dataset.th===thMode)}
+for(const b of document.querySelectorAll('[data-th]'))b.addEventListener('click',()=>{thMode=b.dataset.th;LS.set('fr:theme',thMode);applyTheme()});
+applyTheme();setInterval(applyTheme,600000);
+/* message de confirmation */
+let toastT=0;function toast(t){const el=$('toast');el.textContent='✓ '+t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},2200);try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}
+$('fChauf').addEventListener('change',e=>{me.nom=e.target.value.trim();if(!ro())view=me;showMe();pushProfil();toast('Nom enregistré')});
+$('fVeh').addEventListener('change',e=>{me.vehicule=e.target.value.trim();if(!ro())view=me;pushProfil();toast('Véhicule enregistré')});
 $('fDeb').addEventListener('change',e=>{day.debut=e.target.value;pushFeuille()});
 $('fFin').addEventListener('change',e=>{day.fin=e.target.value;pushFeuille()});
 
@@ -363,7 +488,7 @@ async function loadBoss(){
     $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0};return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
   }catch(e){$('bRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
 }
-$('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);window.scrollTo({top:0,behavior:'smooth'})});
+$('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);showTab('Feuille')});
 $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 
 
@@ -411,31 +536,35 @@ $('bExp').addEventListener('click',async()=>{
 /* ---------- éditeur ---------- */
 const F={client:'eCli',hd:'eHd',ld:'eLd',ha:'eHa',la:'eLa',km:'eKm',veh:'eVeh'};
 function openEd(c,existing){
-  touched=false;
+  touched=false;$('scrim').hidden=false;$('dict').hidden=true;
   editing={c:Object.assign({id:newId()},c),existing};
   for(const k in F)$(F[k]).value=(editing.c[k]==null?'':editing.c[k]);
   if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
   $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
   $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
-  $('ed').scrollIntoView({behavior:'smooth',block:'start'});updQueue();
+  updQueue();
 }
-function closeEd(){editing=null;$('ed').hidden=true;if(pending.length)openEd(pending.shift(),false);else updQueue()}
-function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':''}
+function closeEdNow(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;pending=[];updQueue()}
+function closeEd(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;if(pending.length)openEd(pending.shift(),false);else updQueue()}
+$('scrim').addEventListener('click',()=>closeEd());
+function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':'';$('edT').textContent=editing?(editing.existing?'Modifier la course':'Vérifier la course'+(pending.length?' ('+pending.length+' à suivre)':'')):''}
 $('ed').addEventListener('submit',e=>{
   e.preventDefault();if(!editing||ro())return;
   const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
-  pushCourse(c);renderList();closeEd();
+  pushCourse(c);renderList();closeEd();toast('Course enregistrée');
 });
 $('eCancel').addEventListener('click',closeEd);
 let delArm=0;
 $('eDel').addEventListener('click',()=>{
   if(Date.now()-delArm>3000){delArm=Date.now();$('eDel').textContent='Confirmer la suppression';return}
-  const id=editing.c.id;day.courses=day.courses.filter(x=>x.id!==id);
-  setOps(ops().filter(x=>x.key!=='c'+id));saveLocal();queue({t:'del',key:'d'+id,d:{id}});renderList();closeEd();
+  delCourse(editing.c.id);closeEd();toast('Course supprimée');
 });
+function delCourse(id){day.courses=day.courses.filter(x=>x.id!==id);setOps(ops().filter(x=>x.key!=='c'+id));saveLocal();queue({t:'del',key:'d'+id,d:{id}});renderList()}
 $('bManual').addEventListener('click',()=>openEd({},false));
+$('bWrite').addEventListener('click',()=>{const d=$('dict');d.hidden=!d.hidden;if(!d.hidden)setTimeout(()=>$('tx').focus(),50)});
+$('dClose').addEventListener('click',()=>{if(listening){try{rec.stop()}catch(e){}}$('dict').hidden=true});
 
 /* ---------- analyse de la dictée ---------- */
 const pad2p=n=>String(n).padStart(2,'0');
@@ -539,7 +668,7 @@ function parseNow(){
   const run=++parseRun;
   const tag=(arr)=>arr.map((c,i)=>Object.assign({},c,{_b:run,_i:i}));
   const loc=tag(localParse(text));
-  $('tx').value='';
+  $('tx').value='';$('dict').hidden=true;
   if(loc.length){pending=loc.slice(1);openEd(loc[0],false)}
   $('pStat').textContent=(navigator.onLine&&sb?'Claude vérifie la lecture…':'Lecture simple (hors ligne)')+' · Dictée : « '+text+' »';
   if(!navigator.onLine||!sb){if(!loc.length)$('pStat').textContent='Rien compris, essayez de reformuler.';return}
@@ -572,10 +701,10 @@ $('bParse').addEventListener('click',parseNow);
 let rec=null,listening=false,base='';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-function setMicTxt(on){$('micTxt').innerHTML=(IOS&&!SR)?'<strong>Touchez puis parlez</strong>Touchez le bouton rouge, puis le micro 🎤 en bas du clavier. Touchez « Ajouter à la feuille » quand c’est fini.':on?'<strong>Appuyez et parlez</strong>Appuyez à nouveau pour arrêter : la fiche se remplit toute seule.':'<strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.'}
-function setL(on){listening=on;$('micb').classList.toggle('on',on);$('micb').setAttribute('aria-label',on?'Arrêter la dictée':'Dicter une course')}
+function setMicTxt(on){$('micTxt').textContent=on?'Je vous écoute… touchez le micro pour finir':'Dictez votre course'}
+function setL(on){listening=on;setMicTxt(on);if(on)$('dict').hidden=false;$('micb').classList.toggle('on',on);$('micb').setAttribute('aria-label',on?'Arrêter la dictée':'Dicter une course')}
 $('micb').addEventListener('click',()=>{
-  if(IOS&&!SR){const tx=$('tx');tx.focus();const n=tx.value.length;try{tx.setSelectionRange(n,n)}catch(e){}if(n&&!/\s$/.test(tx.value))tx.value+=' ';return}
+  if(!SR){$('dict').hidden=false;$('micTxt').textContent='Touchez le micro 🎤 du clavier';const tx=$('tx');tx.focus();const n=tx.value.length;try{tx.setSelectionRange(n,n)}catch(e){}if(n&&!/\s$/.test(tx.value))tx.value+=' ';return}
   if(listening){try{rec.stop()}catch(e){}return}
   rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=true;
   base=$('tx').value?$('tx').value.replace(/\s*$/,' '):'';
@@ -584,7 +713,7 @@ $('micb').addEventListener('click',()=>{
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('pStat').textContent='Micro refusé : touchez « Autoriser » quand le téléphone le demande, ou utilisez le micro 🎤 du clavier.'};
   try{rec.start()}catch(e){}
 });
-if(SR||IOS){$('micb').hidden=false;setMicTxt(true)}
+setMicTxt(false);
 
 /* ---------- signature ---------- */
 const pad=$('pad'),pctx=pad.getContext('2d');let drawing=false,dirty=false;
