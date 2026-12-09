@@ -473,14 +473,16 @@ function parseOne(raw){
 function localParse(text){
   return text.split(/\b(?:course suivante|nouvelle course|autre course|deuxième course|troisième course)\b|\n+/i).map(s=>s.trim()).filter(s=>s.length>2).map(parseOne).filter(c=>c.client||c.hd||c.ld||c.la);
 }
+let aiErr='';
 async function aiParse(text){
   if(!sb||!navigator.onLine)return null;
   const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),10000);
   try{
     const{data,error}=await sb.functions.invoke('lire-course',{body:{text},signal:ctl.signal});
-    if(error||!data||!Array.isArray(data.courses))return null;
-    return data.courses.filter(c=>c.client||c.hd||c.ld||c.la);
-  }catch(e){return null}finally{clearTimeout(tm)}
+    if(error){let m=error.message||'erreur';try{if(error.context&&error.context.json){const j=await error.context.json();if(j&&j.error)m=j.error}}catch(e){}aiErr=String(m).slice(0,160);return null}
+    if(!data||!Array.isArray(data.courses)){aiErr='réponse vide';return null}
+    aiErr='';return data.courses.filter(c=>c.client||c.hd||c.ld||c.la);
+  }catch(e){aiErr=String(e&&e.message||e).slice(0,160);return null}finally{clearTimeout(tm)}
 }
 let parseRun=0,touched=false;
 ['eCli','eHd','eLd','eHa','eLa','eKm','eVeh'].forEach(id=>$(id).addEventListener('input',()=>{touched=true}));
@@ -496,7 +498,7 @@ function parseNow(){
   if(!navigator.onLine||!sb){if(!loc.length)$('pStat').textContent='Rien compris, essayez de reformuler.';return}
   aiParse(text).then(res=>{
     if(run!==parseRun)return;
-    if(!res||!res.length){$('pStat').textContent=(loc.length?'Lecture simple (Claude indisponible)':'Rien compris, essayez de reformuler.')+' · Dictée : « '+text+' »';return}
+    if(!res||!res.length){$('pStat').textContent=(loc.length?'Lecture simple (Claude indisponible'+(aiErr?' : '+aiErr:'')+')':'Rien compris, essayez de reformuler.')+' · Dictée : « '+text+' »';return}
     if(!editing||editing.existing||touched){$('pStat').textContent='Lu par Claude (vos corrections sont gardées) · Dictée : « '+text+' »';pending=pending.length?pending:res.slice(1);return}
     if(!loc.length){pending=res.slice(1);openEd(res[0],false);touched=false}
     else{fillEd(res[0]);pending=res.slice(1);updQueue()}
