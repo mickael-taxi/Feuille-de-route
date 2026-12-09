@@ -414,12 +414,12 @@ const CONNEND=new RegExp("(?:\\s+(?:à la|à|a|au|aux|de|du|des|vers|pour|et|pui
 function cleanSeg(s,isClient){
   if(!s)return'';
   s=s.replace(/§\d/g,' ').replace(/\s+/g,' ').trim();
-  for(let i=0;i<3;i++){s=s.replace(isClient?/^(?:(?:nouvelle course|course|clientes?|clients?|patientes?|patients?|pour|avec|chez|le|la|un|une)(?:\s+|$)|[,:;.\-]\s*)+/iu:CONN,'').replace(CONNEND,'').trim()}
+  for(let i=0;i<3;i++){s=s.replace(isClient?/^(?:(?:j['’]ai (?:pris|chargé|récupéré|emmené|amené)|nouvelle course|course|clientes?|clients?|patientes?|patients?|pour|avec|chez|le|la|un|une)(?:\s+|$)|[,:;.\-]\s*)+/iu:CONN,'').replace(CONNEND,'').trim()}
   if(isClient&&(/\d/.test(s)||s.split(' ').length>5))return'';
   return s?s.charAt(0).toUpperCase()+s.slice(1):'';
 }
 function parseOne(raw){
-  let t=' '+normTimes(raw).replace(/chez (?:lui|elle|eux)/giu,'domicile')+' ';
+  let t=' '+normTimes(raw).replace(/(?:chez (?:lui|elle|eux)|(?:à |de )?son domicile)/giu,' domicile')+' ';
   let km='';
   t=t.replace(/(\d+(?:[.,]\d+)?)\s*(?:km|kms|kilom[eè]tres?|kilos?)\b/i,(m,v)=>{km=v.replace('.',',');return' '});
   const times=[];
@@ -437,9 +437,9 @@ function parseOne(raw){
     const start=Math.min(...[d&&d.i,a&&a.i,firstTime>=0?firstTime:null].filter(x=>x!=null));
     let head=t.slice(0,start);
     if(d){dep=t.slice(d.e,a&&a.i>d.i?a.i:undefined)}
-    if(a){arr=t.slice(a.e,d&&d.i>a.i?d.i:undefined)}
+    if(a){let end=d&&d.i>a.i?d.i:t.length;const re2=new RegExp(ARR.source,'giu');re2.lastIndex=a.e;const n2=re2.exec(t);if(n2&&n2.index<end)end=n2.index;arr=t.slice(a.e,end)}
     if(!d&&a){ // pas de mot "départ" : "Dupont de Créteil arrivée Paris"
-      const w=head.match(/^(.*?)\s(?:depuis|de|du|des|d['’])\s(.+)$/i);
+      const w=head.match(/^(.*?)\s(?:depuis|de|du|des|à|au|aux)\s(.+)$/i)||head.match(/^(.*?)\s(d['’].+)$/i);
       if(w){head=w[1];dep=w[2]}else{dep=t.slice(firstTime>=0&&firstTime<a.i?firstTime:a.i,a.i)}
     }
     if(d&&!a){ // "départ Vincennes à Montreuil"
