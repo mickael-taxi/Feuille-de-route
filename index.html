@@ -366,6 +366,7 @@ $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 /* ---------- éditeur ---------- */
 const F={client:'eCli',hd:'eHd',ld:'eLd',ha:'eHa',la:'eLa',km:'eKm',veh:'eVeh'};
 function openEd(c,existing){
+  touched=false;
   editing={c:Object.assign({id:newId()},c),existing};
   for(const k in F)$(F[k]).value=(editing.c[k]==null?'':editing.c[k]);
   if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
@@ -377,7 +378,7 @@ function closeEd(){editing=null;$('ed').hidden=true;if(pending.length)openEd(pen
 function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':''}
 $('ed').addEventListener('submit',e=>{
   e.preventDefault();if(!editing||ro())return;
-  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();
+  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
   pushCourse(c);renderList();closeEd();
@@ -471,7 +472,7 @@ function parseOne(raw){
   return{client:cleanSeg(client,true),hd:times[0]||'',ld:cleanSeg(dep),ha:times[1]||'',la:cleanSeg(arr),km,veh:''};
 }
 function localParse(text){
-  return text.split(/\b(?:course suivante|nouvelle course|autre course|deuxième course|troisième course)\b|\n+/i).map(s=>s.trim()).filter(s=>s.length>2).map(parseOne).filter(c=>c.client||c.hd||c.ld||c.la);
+  return text.split(/\b(?:courses? suivantes?|nouvel(?:le)?s?[\s-]+courses?|autres? courses?|prochaine course|deuxième course|troisième course|quatrième course)\b|\n+/i).map(s=>s.trim()).filter(s=>s.length>2).map(parseOne).filter(c=>c.client||c.hd||c.ld||c.la);
 }
 let aiErr='';
 async function aiParse(text){
@@ -484,25 +485,40 @@ async function aiParse(text){
     aiErr='';return data.courses.filter(c=>c.client||c.hd||c.ld||c.la);
   }catch(e){aiErr=String(e&&e.message||e).slice(0,160);return null}finally{clearTimeout(tm)}
 }
-let parseRun=0,touched=false;
+let parseRun=0,touched=false;const savedRaw={};
 ['eCli','eHd','eLd','eHa','eLa','eKm','eVeh'].forEach(id=>$(id).addEventListener('input',()=>{touched=true}));
 function fillEd(c){for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing)Object.assign(editing.c,c)}
 function parseNow(){
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
   const run=++parseRun;
-  const loc=localParse(text);
+  const tag=(arr)=>arr.map((c,i)=>Object.assign({},c,{_b:run,_i:i}));
+  const loc=tag(localParse(text));
   $('tx').value='';
-  if(loc.length){pending=loc.slice(1);openEd(loc[0],false);touched=false}
+  if(loc.length){pending=loc.slice(1);openEd(loc[0],false)}
   $('pStat').textContent=(navigator.onLine&&sb?'Claude vérifie la lecture…':'Lecture simple (hors ligne)')+' · Dictée : « '+text+' »';
   if(!navigator.onLine||!sb){if(!loc.length)$('pStat').textContent='Rien compris, essayez de reformuler.';return}
-  aiParse(text).then(res=>{
+  aiParse(text).then(raw=>{
     if(run!==parseRun)return;
-    if(!res||!res.length){$('pStat').textContent=(loc.length?'Lecture simple (Claude indisponible'+(aiErr?' : '+aiErr:'')+')':'Rien compris, essayez de reformuler.')+' · Dictée : « '+text+' »';return}
-    if(!editing||editing.existing||touched){$('pStat').textContent='Lu par Claude (vos corrections sont gardées) · Dictée : « '+text+' »';pending=pending.length?pending:res.slice(1);return}
-    if(!loc.length){pending=res.slice(1);openEd(res[0],false);touched=false}
-    else{fillEd(res[0]);pending=res.slice(1);updQueue()}
-    $('pStat').textContent='✓ Lu par Claude'+(res.length>1?' · '+res.length+' courses repérées':'')+' · Dictée : « '+text+' »';
+    if(!raw||!raw.length){$('pStat').textContent=(loc.length?'Lecture simple (Claude indisponible'+(aiErr?' : '+aiErr:'')+')':'Rien compris, essayez de reformuler.')+' · Dictée : « '+text+' »';return}
+    const res=tag(raw);
+    const msg='✓ Lu par Claude'+(res.length>1?' · '+res.length+' courses repérées':'')+' · Dictée : « '+text+' »';
+    // où en est l'utilisateur dans cette dictée ?
+    // fiches déjà enregistrées sans retouche : on les corrige avec la lecture de Claude
+    let fixed=0;
+    res.forEach((r,i)=>{const id=savedRaw[run+':'+i];if(!id)return;const k=day.courses.findIndex(x=>x.id===id);if(k<0)return;
+      const c=day.courses[k];for(const f of['client','hd','ld','ha','la','km'])c[f]=r[f]||'';if(r.veh)c.veh=r.veh;pushCourse(c);fixed++;delete savedRaw[run+':'+i]});
+    if(fixed)renderList();
+    const cur=(editing&&!editing.existing&&editing.c._b===run)?editing.c._i:null;
+    if(cur===null){
+      if(!loc.length&&!editing){pending=res.slice(1);openEd(res[0],false);$('pStat').textContent=msg;return}
+      const done=loc.length-pending.filter(p=>p._b===run).length; // fiches déjà traitées
+      if(!editing&&done<res.length){pending=res.slice(done+1);openEd(res[done],false)}
+      $('pStat').textContent=msg;return;
+    }
+    if(!touched&&res[cur])fillEd(res[cur]);
+    pending=res.slice(cur+1);updQueue();
+    $('pStat').textContent=touched?'Lu par Claude (vos corrections sont gardées) · Dictée : « '+text+' »':msg;
   });
 }
 $('bParse').addEventListener('click',parseNow);
