@@ -128,7 +128,7 @@ label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
     <p id="micTxt"><strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.</p>
   </div>
   <textarea id="tx" placeholder="Madame Martin, départ 8 h 30 de l'hôpital Mondor à Créteil, arrivée 9 h 10 rue de Rivoli Paris, 18 kilomètres"></textarea>
-  <p class="ex">Vous pouvez dicter plusieurs courses d'affilée en disant « nouvelle course » entre chaque.</p>
+  <p class="ex">Dites simplement : « Dupont, départ 8 h 30 Créteil, arrivée 9 h 10 Paris, 18 km ». Pas besoin de « monsieur » ou « madame ». Pour enchaîner, dites « nouvelle course ».</p>
   <div class="row">
     <button class="btn pri" id="bParse">Ajouter à la feuille</button>
     <button class="btn" id="bManual">Saisie manuelle</button>
@@ -387,25 +387,72 @@ $('eDel').addEventListener('click',()=>{
 $('bManual').addEventListener('click',()=>openEd({},false));
 
 /* ---------- analyse de la dictée ---------- */
-function hm(h,m){h=+h;m=+(m||0);if(isNaN(h)||h>23||m>59)return'';return pad2(h)+':'+pad2(m)}
-const MOTS={une:1,un:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,'dix-sept':17,'dix-huit':18,'dix-neuf':19,vingt:20,'vingt-et-une':21,'vingt-deux':22,'vingt-trois':23};
-function localParse(text){
-  const out=[];
-  const parts=text.split(/\b(?:course suivante|nouvelle course|autre course)\b|\n+/i).map(s=>s.trim()).filter(Boolean);
-  for(const p of parts){
-    let t=p.replace(/\b(midi|minuit)\b/gi,m=>m.toLowerCase()==='midi'?'12h':'0h');
-    t=t.replace(/\b(une|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|dix-sept|dix-huit|dix-neuf|vingt|vingt-et-une|vingt-deux|vingt-trois)\s+heures?\b/gi,(m,w)=>MOTS[w.toLowerCase()]+'h');
-    t=t.replace(/(\d{1,2})\s*h(?:eures?)?\s*et quart/gi,'$1h15').replace(/(\d{1,2})\s*h(?:eures?)?\s*et demie?/gi,'$1h30').replace(/(\d{1,2})\s*h(?:eures?)?\s*moins le quart/gi,(m,h)=>(+h-1)+'h45');
-    const times=[...t.matchAll(/\b(\d{1,2})\s*(?:h|heures?|:)\s*(\d{2})?\b/gi)].map(m=>hm(m[1],m[2])).filter(Boolean);
-    const kmM=t.match(/(\d+(?:[.,]\d+)?)\s*(?:km|kms|kilom[eè]tres?)/i);
-    const stop='(?=,|\\.|;| départ| de | à | depuis |$)';
-    const cliM=t.match(new RegExp('(?:client|cliente|patient|patiente)\\s*:?\\s*([^,.;]+?)'+stop,'i'))||t.match(new RegExp('\\b((?:madame|monsieur|mme|m\\.|mademoiselle)\\s+[^,.;]+?)'+stop,'i'));
-    const depM=t.match(/(?:départ|depuis|prise en charge|pris(?:e)? à)\s*(?:à\s*)?(?:\d{1,2}\s*h\s*\d{0,2}\s*)?(?:de|du|des|à|au|d')?\s*([^,.;]+?)(?=,|\.|;| arriv| jusqu| vers | pour |$)/i)||t.match(/\bde (?:la |l'|chez )?([^,.;]+?)\s+(?:à|a|vers|jusqu'à|pour)\s/i);
-    const arrM=t.match(/(?:arrivée|arrivé|déposée?|destination|jusqu'à|vers)\s*(?:à\s*)?(?:\d{1,2}\s*h\s*\d{0,2}\s*)?(?:à|au|aux|à la|de)?\s*([^,.;]+?)(?=,|\.|;|\d+\s*(?:km|kilo)|$)/i);
-    const clean=s=>s?s.replace(/\b\d{1,2}\s*h\s*\d{0,2}\b/gi,'').replace(/^(?:à|de|du|au)\s+/i,'').replace(/\s+/g,' ').trim():'';
-    out.push({client:cliM?clean(cliM[1]):'',hd:times[0]||'',ld:depM?clean(depM[1]):'',ha:times[1]||'',la:arrM?clean(arrM[1]):'',km:kmM?kmM[1].replace('.',','):'',veh:''});
+const pad2p=n=>String(n).padStart(2,'0');
+const NB={zéro:0,une:1,un:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,'dix-sept':17,'dix-huit':18,'dix-neuf':19,vingt:20,'vingt-et-une':21,'vingt et une':21,'vingt-et-un':21,'vingt et un':21,'vingt-deux':22,'vingt-trois':23,trente:30,'trente-cinq':35,quarante:40,'quarante-cinq':45,cinquante:50,'cinquante-cinq':55,'vingt-cinq':25,'dix-cinq':15};
+const NBW=Object.keys(NB).sort((a,b)=>b.length-a.length).map(w=>w.replace(/[-\s]/g,'[-\\s]')).join('|');
+function hmP(h,m){h=+h;m=+(m||0);if(isNaN(h)||h>23||m>59)return'';return pad2p(h)+':'+pad2p(m)}
+const nbv=w=>NB[w.toLowerCase().replace(/\s+/g,' ')]??NB[w.toLowerCase().replace(/\s+/g,'-')];
+function normTimes(t){
+  t=t.replace(/\bmidi\b/gi,'12h').replace(/\bminuit\b/gi,'0h');
+  // "huit heures trente" -> 8h30 ; "huit heures" -> 8h
+  t=t.replace(new RegExp('\\b('+NBW+')\\s+heures?(?:\\s+('+NBW+'))?\\b','gi'),(m,h,mi)=>{const H=nbv(h);const M=mi?nbv(mi):0;return (H??h)+'h'+(mi&&M!=null?pad2p(M):'')});
+  t=t.replace(/(\d{1,2})\s*h(?:eures?)?\s*et quart/gi,'$1h15').replace(/(\d{1,2})\s*h(?:eures?)?\s*et demie?/gi,'$1h30').replace(/(\d{1,2})\s*h(?:eures?)?\s*moins le quart/gi,(m,h)=>(+h-1)+'h45').replace(/(\d{1,2})\s*h(?:eures?)?\s*moins (\d{1,2})/gi,(m,h,mi)=>(+h-1)+'h'+pad2p(60-mi));
+  // "14 heures de l'après-midi" etc.
+  t=t.replace(/(\d{1,2})h(\d{0,2})\s*(?:de l'après-midi|de l’après-midi|du soir)/gi,(m,h,mi)=>((+h<12?+h+12:+h))+'h'+mi);
+  return t;
+}
+const LB='(?<![\\p{L}\\d])',RB='(?![\\p{L}\\d])';
+const W=(src,f='iu')=>new RegExp(LB+'(?:'+src+')'+RB,f);
+const DEP=W("départ|depart|départs|depuis|prise en charge|pris en charge|prise|récupérée?|chargée?|partie? de");
+const ARR=W("arrivée|arrivées|arrivés?|arrivé|destination|déposée?|dépose|déposer|jusqu['’]à|jusqu['’]au|pour aller à|à destination de");
+const CONN=new RegExp("^(?:(?:à la|au|aux|à|a|de la|des|du|de|depuis|vers|pour|et|puis|ensuite|heures?|le|la|les|sur|en|chez|jusqu['’]à|jusqu['’]au)(?:\\s+|$)|[,;:.\\-]\\s*|[ldLD]['’]\\s*)+","iu");
+const CONNEND=new RegExp("(?:\\s+(?:à la|à|a|au|aux|de|du|des|vers|pour|et|puis|ensuite|le|la|les|départ|arrivée)|\\s*[,;:.\\-]|\\s+[dl]['’])+$","iu");
+function cleanSeg(s,isClient){
+  if(!s)return'';
+  s=s.replace(/§\d/g,' ').replace(/\s+/g,' ').trim();
+  for(let i=0;i<3;i++){s=s.replace(isClient?/^(?:(?:nouvelle course|course|clientes?|clients?|patientes?|patients?|pour|avec|chez|le|la|un|une)(?:\s+|$)|[,:;.\-]\s*)+/iu:CONN,'').replace(CONNEND,'').trim()}
+  if(isClient&&(/\d/.test(s)||s.split(' ').length>5))return'';
+  return s?s.charAt(0).toUpperCase()+s.slice(1):'';
+}
+function parseOne(raw){
+  let t=' '+normTimes(raw).replace(/chez (?:lui|elle|eux)/giu,'domicile')+' ';
+  let km='';
+  t=t.replace(/(\d+(?:[.,]\d+)?)\s*(?:km|kms|kilom[eè]tres?|kilos?)\b/i,(m,v)=>{km=v.replace('.',',');return' '});
+  const times=[];
+  t=t.replace(/(?:\b(?:à|a|vers|pour)\s+)?\b(\d{1,2})\s*(?:heures?|h|:)\s*(\d{2})?(?!\d)/gi,(m,h,mi)=>{const v=hmP(h,mi);if(!v)return m;times.push(v);return' §'+times.length+' '});
+  t=t.replace(/\s+/g,' ');
+  const find=re=>{const m=re.exec(t);return m?{i:m.index,e:m.index+m[0].length}:null};
+  let d=find(DEP),a=find(ARR);
+  if(d&&a&&a.i<d.i){if(a.i<d.i)a=(()=>{const re=new RegExp(ARR.source,'giu');let m;while((m=re.exec(t))){if(m.index>d.i)return{i:m.index,e:m.index+m[0].length}}return null})()}
+  const firstTime=t.indexOf('§1');
+  // client explicite
+  let client='';
+  const ex=t.match(/\b(?:client(?:e)?|patient(?:e)?)\s*:?\s+([^,.;§]+?)(?=\s(?:départ|depart|depuis|de|du|à|au|arriv|prise|pris|vers)\b|[,.;§]|$)/i)||t.match(/\b((?:madame|monsieur|mademoiselle|mme|mlle|m\.)\s+[^,.;§]+?)(?=\s(?:départ|depart|depuis|de|du|à|au|arriv|prise|pris|vers)\b|[,.;§]|$)/i);
+  let dep='',arr='';
+  if(d||a){
+    const start=Math.min(...[d&&d.i,a&&a.i,firstTime>=0?firstTime:null].filter(x=>x!=null));
+    let head=t.slice(0,start);
+    if(d){dep=t.slice(d.e,a&&a.i>d.i?a.i:undefined)}
+    if(a){arr=t.slice(a.e,d&&d.i>a.i?d.i:undefined)}
+    if(!d&&a){ // pas de mot "départ" : "Dupont de Créteil arrivée Paris"
+      const w=head.match(/^(.*?)\s(?:depuis|de|du|des|d['’])\s(.+)$/i);
+      if(w){head=w[1];dep=w[2]}else{dep=t.slice(firstTime>=0&&firstTime<a.i?firstTime:a.i,a.i)}
+    }
+    if(d&&!a){ // "départ Vincennes à Montreuil"
+      const w=dep.match(/^(.*\S)\s(?:à|au|aux|vers|jusqu['’]à)\s(?!§)(.+)$/i);
+      if(w){dep=w[1];arr=w[2]}else if(times.length>1){const p=dep.split('§2');if(p.length>1){dep=p[0];arr=p[1]}}
+    }
+    client=ex?ex[1]:head;
+  }else{
+    const w=t.match(/^(.*?)\s(?:de|du|des|d['’]|depuis)\s(.+?)\s(?:à|au|aux|vers|jusqu['’]à)\s(?!§\d\s*$)(.+)$/i);
+    if(w&&!/§/.test(w[1])){client=ex?ex[1]:w[1];dep=w[2];arr=w[3]}
+    else if(times.length){const p=t.split(/§\d/);client=ex?ex[1]:p[0];dep=p[1]||'';arr=p[2]||'';}
+    else client=ex?ex[1]:t;
   }
-  return out;
+  return{client:cleanSeg(client,true),hd:times[0]||'',ld:cleanSeg(dep),ha:times[1]||'',la:cleanSeg(arr),km,veh:''};
+}
+function localParse(text){
+  return text.split(/\b(?:course suivante|nouvelle course|autre course|deuxième course|troisième course)\b|\n+/i).map(s=>s.trim()).filter(s=>s.length>2).map(parseOne).filter(c=>c.client||c.hd||c.ld||c.la);
 }
 $('bParse').addEventListener('click',()=>{
   const text=$('tx').value.trim();
@@ -419,9 +466,11 @@ $('bParse').addEventListener('click',()=>{
 /* ---------- micro ---------- */
 let rec=null,listening=false,base='';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function setMicTxt(on){$('micTxt').innerHTML=on?'<strong>Appuyez et parlez</strong>Appuyez à nouveau pour arrêter, puis « Ajouter à la feuille ».':'<strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.'}
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function setMicTxt(on){$('micTxt').innerHTML=IOS?'<strong>Touchez puis parlez</strong>Touchez le bouton rouge, puis le micro 🎤 en bas du clavier. Touchez « Ajouter à la feuille » quand c’est fini.':on?'<strong>Appuyez et parlez</strong>Appuyez à nouveau pour arrêter, puis « Ajouter à la feuille ».':'<strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.'}
 function setL(on){listening=on;$('micb').classList.toggle('on',on);$('micb').setAttribute('aria-label',on?'Arrêter la dictée':'Dicter une course')}
 $('micb').addEventListener('click',()=>{
+  if(IOS){const tx=$('tx');tx.focus();const n=tx.value.length;try{tx.setSelectionRange(n,n)}catch(e){}if(n&&!/\s$/.test(tx.value))tx.value+=' ';return}
   if(listening){try{rec.stop()}catch(e){}return}
   rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=true;
   base=$('tx').value?$('tx').value.replace(/\s*$/,' '):'';
@@ -430,7 +479,7 @@ $('micb').addEventListener('click',()=>{
   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('pStat').textContent='Micro refusé : autorisez-le dans les réglages, ou utilisez le micro du clavier.'};
   try{rec.start()}catch(e){}
 });
-if(SR){$('micb').hidden=false;setMicTxt(true)}
+if(SR||IOS){$('micb').hidden=false;setMicTxt(true)}
 
 /* ---------- signature ---------- */
 const pad=$('pad'),pctx=pad.getContext('2d');let drawing=false,dirty=false;
