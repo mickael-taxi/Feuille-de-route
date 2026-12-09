@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feuille de route</title>
+<meta name="theme-color" content="#1d3a8f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Feuille de route">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil de travail calme, rapide, lisible en voiture à l'arrêt
+   IDEA: le carnet de feuilles de route rempli au stylo bille bleu
+   PICTURE: le gros bouton micro puis la feuille du jour qui se remplit
+   COLOUR and TYPE: papier blanc, encre bleu stylo, rouge enregistrement ; Barlow Condensed + Inter
+   LAYOUT: une colonne, en-tête du jour, micro, courses, actions en bas */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#0f1420);--card:light-dark(#fff,#171e2e);--ink:light-dark(#141a26,#e9ecf3);--mute:light-dark(#5d6575,#9aa3b5);--line:light-dark(#dcdfe6,#2a3347);--pen:light-dark(#1d3a8f,#8fb0ff);--penbg:light-dark(#e9eefb,#1b2744);--rec:#d6332a;--ok:light-dark(#1f7a4d,#6fd3a0)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+h1,h2,.cond{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
+.wrap{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 120px}
+input,textarea,select,button{font:inherit;font-size:16px;color:inherit}
+input,textarea,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--pen);outline-offset:1px}
+label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:10px 16px;cursor:pointer;font-weight:600}
+.btn.pri{background:#1d3a8f;color:#fff;border-color:#1d3a8f}
+.btn:disabled{opacity:.5}
+.sync{font-size:13px;color:var(--mute);margin-top:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row .btn{flex:1 1 140px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.auth{max-width:420px;margin:0 auto;padding:40px 18px}
+.auth h1{font-size:44px;line-height:1.05;color:var(--pen);margin:0 0 6px}
+.auth p{color:var(--mute);margin:0 0 20px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--penbg);border-color:var(--pen);color:var(--pen)}
+.auth form{display:grid;gap:12px}
+.err{color:var(--rec);font-size:14px;min-height:1.2em}
+</style>
+<section class="auth" id="auth" hidden>
+  <h1>Feuille de route</h1>
+  <p>Dictez vos courses, la feuille se remplit toute seule.</p>
+  <div class="tabs" role="tablist"><button id="tLog" aria-selected="true">Connexion</button><button id="tSign" aria-selected="false">Créer mon compte</button></div>
+  <form id="fAuth">
+    <div id="gNom" hidden><label for="aNom">Nom et prénom</label><input id="aNom" autocomplete="name"></div>
+    <div><label for="aMail">E-mail</label><input id="aMail" type="email" autocomplete="email" required></div>
+    <div><label for="aPass">Mot de passe</label><input id="aPass" type="password" autocomplete="current-password" minlength="6" required></div>
+    <div id="gCode" hidden><label for="aCode">Code entreprise (donné par votre patron)</label><input id="aCode" autocapitalize="characters"></div>
+    <button class="btn pri" type="submit" id="aGo">Se connecter</button>
+    <div class="err" id="aErr" aria-live="polite"></div>
+  </form>
+</section>
+
+<div class="wrap" id="app" hidden>
+
+<style>
+.top{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{font-size:38px;line-height:1.05;margin:0;color:var(--pen)}
+.top .d{color:var(--mute);font-size:15px}
+.who{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.who .btn{min-height:36px;padding:6px 12px;font-size:14px}
+.head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+@media(max-width:600px){.head{grid-template-columns:repeat(2,minmax(0,1fr))}.head .wide{grid-column:1/-1}}
+.view{background:#1d3a8f;color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.view .btn{background:#fff;color:#1d3a8f;border:0}
+</style>
+<div class="top">
+  <div><h1>Feuille de route</h1><div class="d" id="dLong"></div></div>
+  <div class="who"><span id="meName"></span><button class="btn" id="bOut">Déconnexion</button></div>
+</div>
+
+<style>
+.boss{margin-bottom:16px}
+.boss h2{font-size:24px;margin:0 0 4px}
+.boss table{width:100%;border-collapse:collapse;margin-top:8px}
+.boss td,.boss th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.boss th{font-size:13px;color:var(--mute);font-weight:500}
+.boss .num{text-align:right;white-space:nowrap}
+.boss .btn{min-height:36px;padding:6px 12px;font-size:14px}
+.code{font-family:"Barlow Condensed",sans-serif;font-size:22px;color:var(--pen);letter-spacing:.04em}
+</style>
+<section class="card boss" id="boss" hidden>
+  <h2>Mes chauffeurs</h2>
+  <div class="sync">Code entreprise à donner à un nouveau chauffeur : <span class="code" id="bCode">…</span></div>
+  <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th></th></tr></thead><tbody id="bRows"></tbody></table>
+</section>
+
+<div class="view" id="viewBar" hidden><span id="viewTxt"></span><button class="btn" id="bBack">Revenir à ma feuille</button></div>
+
+<div class="head">
+  <div class="wide"><label for="fDate">Date</label><input type="date" id="fDate"></div>
+  <div class="wide"><label for="fChauf">Chauffeur</label><input id="fChauf" autocomplete="name"></div>
+  <div><label for="fDeb">Début de service</label><input type="time" id="fDeb"></div>
+  <div><label for="fFin">Fin de service</label><input type="time" id="fFin"></div>
+  <div class="wide"><label for="fVeh">Véhicule par défaut</label><input id="fVeh" placeholder="ex. AB-123-CD"></div>
+</div>
+<div class="sync" id="sync" aria-live="polite"></div>
+
+<style>
+.dict{margin:18px 0;background:var(--penbg);border-radius:18px;padding:18px;display:grid;gap:12px}
+.mic{display:flex;align-items:center;gap:14px}
+.micb{width:84px;height:84px;flex:none;border-radius:50%;border:0;background:var(--rec);color:#fff;cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 18px rgba(214,51,42,.35)}
+.micb svg{width:36px;height:36px}
+.micb.on{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(214,51,42,.15)}}
+.mic p{margin:0;font-size:15px}
+.mic strong{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;line-height:1.1}
+#tx{min-height:96px;resize:vertical}
+.ex{font-size:13px;color:var(--mute);margin:0}
+</style>
+<section class="dict" id="dict">
+  <div class="mic">
+    <button class="micb" id="micb" aria-label="Dicter une course" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </button>
+    <p id="micTxt"><strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.</p>
+  </div>
+  <textarea id="tx" placeholder="Madame Martin, départ 8 h 30 de l'hôpital Mondor à Créteil, arrivée 9 h 10 rue de Rivoli Paris, 18 kilomètres"></textarea>
+  <p class="ex">Vous pouvez dicter plusieurs courses d'affilée en disant « nouvelle course » entre chaque.</p>
+  <div class="row">
+    <button class="btn pri" id="bParse">Ajouter à la feuille</button>
+    <button class="btn" id="bManual">Saisie manuelle</button>
+  </div>
+  <div class="sync" id="pStat" aria-live="polite"></div>
+</section>
+
+<style>
+.ed{background:var(--card);border:2px solid var(--pen);border-radius:14px;padding:14px;margin-bottom:18px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.ed h2{grid-column:1/-1;margin:0;font-size:24px;color:var(--pen)}
+.ed .c6{grid-column:1/-1}.ed .c2{grid-column:span 2}.ed .c4{grid-column:span 4}.ed .c3{grid-column:span 3}
+@media(max-width:600px){.ed .c2,.ed .c4{grid-column:span 3}.ed .c3{grid-column:1/-1}}
+.ed .row{grid-column:1/-1}
+.btn.del{color:var(--rec)}
+</style>
+<form class="ed" id="ed" hidden>
+  <h2 id="edT">Vérifier la course</h2>
+  <div class="c6"><label for="eCli">Nom du client</label><input id="eCli"></div>
+  <div class="c2"><label for="eHd">Heure départ</label><input type="time" id="eHd"></div>
+  <div class="c4"><label for="eLd">Lieu de départ</label><input id="eLd"></div>
+  <div class="c2"><label for="eHa">Heure arrivée</label><input type="time" id="eHa"></div>
+  <div class="c4"><label for="eLa">Lieu d'arrivée</label><input id="eLa"></div>
+  <div class="c3"><label for="eKm">Kilomètres</label><input id="eKm" inputmode="decimal"></div>
+  <div class="c3"><label for="eVeh">Véhicule</label><input id="eVeh"></div>
+  <div class="row"><button class="btn pri" type="submit">Enregistrer</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
+</form>
+<div id="queue" class="sync"></div>
+
+<style>
+.lh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:8px 0}
+.lh h2{font-size:26px;margin:0}
+.lh span{color:var(--mute);font-size:15px;white-space:nowrap}
+.list{display:grid;gap:10px}
+.cr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 12px;cursor:pointer;text-align:left;width:100%}
+.cr:hover{border-color:var(--pen)}
+.cr .t{font-family:"Barlow Condensed",sans-serif;font-size:22px;line-height:1.1;color:var(--pen);white-space:nowrap}
+.cr .t small{display:block;font-size:16px;color:var(--mute)}
+.cr .n{font-weight:600}
+.cr .w{font-size:14px;color:var(--mute)}
+.cr .k{white-space:nowrap;font-weight:600;text-align:right}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--mute)}
+</style>
+<div class="lh"><h2>Courses du jour</h2><span id="tot"></span></div>
+<div class="list" id="list"></div>
+
+<style>
+.sig{margin-top:22px}
+.sig h2{font-size:22px;margin:0 0 8px}
+.pad{position:relative;height:150px;border:1px dashed var(--line);border-radius:10px;background:#fff;touch-action:none}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%}
+.sig .row{margin-top:10px}
+.out{margin-top:22px;display:grid;gap:10px}
+</style>
+<section class="card sig" id="sigBox">
+  <h2>Signature</h2>
+  <div class="pad"><canvas id="pad"></canvas></div>
+  <div class="row"><button class="btn" id="sClear">Effacer</button><button class="btn" id="sSave">Garder cette signature</button></div>
+  <div class="sync" id="sStat">Elle sera reprise automatiquement sur chaque feuille.</div>
+</section>
+<section class="out">
+  <button class="btn pri" id="bPdf">Télécharger la feuille en PDF</button>
+  <button class="btn" id="bShare" hidden>Envoyer le PDF (mail, WhatsApp…)</button>
+  <div class="sync" id="oStat" aria-live="polite"></div>
+</section>
+
+</div>
+<script src="config.js"></script>
+<script src="supabase.min.js"></script>
+<script src="jspdf.umd.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad2=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const newId=()=>(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const CFG=window.FR_CONFIG||{};
+const sb=(CFG.url&&CFG.key&&window.supabase)?supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+
+let me=null;            // {id,nom,role,vehicule,signature}
+let view=null;          // profil affiché (moi ou un chauffeur pour le patron)
+let day=null;           // {date,debut,fin,courses:[]}
+let editing=null,pending=[];
+const ro=()=>view&&me&&view.id!==me.id;
+const K=s=>'fr:'+me.id+':'+s;
+
+/* ---------- connexion ---------- */
+let mode='log';
+function setMode(m){mode=m;$('tLog').setAttribute('aria-selected',m==='log');$('tSign').setAttribute('aria-selected',m==='sign');$('gNom').hidden=$('gCode').hidden=m==='log';$('aGo').textContent=m==='log'?'Se connecter':'Créer mon compte';$('aPass').autocomplete=m==='log'?'current-password':'new-password';$('aErr').textContent=''}
+$('tLog').addEventListener('click',()=>setMode('log'));$('tSign').addEventListener('click',()=>setMode('sign'));
+$('fAuth').addEventListener('submit',async e=>{
+  e.preventDefault();if(!sb){$('aErr').textContent='Application pas encore configurée.';return}
+  const email=$('aMail').value.trim(),password=$('aPass').value;$('aGo').disabled=true;$('aErr').textContent='';
+  try{
+    if(mode==='log'){const{error}=await sb.auth.signInWithPassword({email,password});if(error)throw error}
+    else{
+      const nom=$('aNom').value.trim(),code=$('aCode').value.trim().toUpperCase();
+      if(!nom||!code)throw{message:'Remplissez le nom et le code entreprise.'};
+      const{data,error}=await sb.auth.signUp({email,password,options:{data:{nom,code}}});
+      if(error)throw error;
+      if(!data.session)throw{message:'Compte créé. Vérifiez vos e-mails pour l’activer, puis connectez-vous.'};
+    }
+  }catch(err){
+    const m=String(err.message||err);
+    $('aErr').textContent=/database error|CODE_INVALIDE/i.test(m)?'Code entreprise incorrect.':/invalid login/i.test(m)?'E-mail ou mot de passe incorrect.':/already registered/i.test(m)?'Un compte existe déjà avec cet e-mail.':/password/i.test(m)?'Mot de passe trop court (6 caractères minimum).':m;
+  }
+  $('aGo').disabled=false;
+});
+$('bOut').addEventListener('click',async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()});
+
+async function start(session){
+  const uid=session.user.id;
+  me=LS.get('fr:'+uid+':me')||{id:uid,nom:session.user.user_metadata?.nom||'',role:'chauffeur',vehicule:'',signature:''};
+  view=me;$('auth').hidden=true;$('app').hidden=false;showMe();
+  await loadDay(today());
+  try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
+  if(me.role==='patron')loadBoss();
+  flush();
+}
+function showMe(){$('meName').textContent=(me.nom||'')+(me.role==='patron'?' · patron':'');$('boss').hidden=me.role!=='patron'}
+
+/* ---------- synchronisation ---------- */
+function ops(){return LS.get(K('ops'))||[]}
+function setOps(o){LS.set(K('ops'),o)}
+function queue(op){const o=ops().filter(x=>!(op.key&&x.key===op.key));o.push(op);setOps(o);flush()}
+let flushing=false;
+async function flush(){
+  if(flushing||!sb||!me)return;flushing=true;
+  let o=ops();
+  while(o.length){
+    const op=o[0];let r;
+    try{
+      if(op.t==='course')r=await sb.from('courses').upsert(op.d);
+      else if(op.t==='del')r=await sb.from('courses').delete().eq('id',op.d.id);
+      else if(op.t==='feuille')r=await sb.from('feuilles').upsert(op.d);
+      else if(op.t==='profil')r=await sb.from('profils').update(op.d).eq('id',me.id);
+      if(r&&r.error)throw r.error;
+    }catch(e){break}
+    o=ops().filter(x=>x!==op&&JSON.stringify(x)!==JSON.stringify(op));setOps(o);
+  }
+  flushing=false;status();
+}
+function status(){
+  if(ro()){$('sync').textContent='Lecture seule';return}
+  const n=ops().length;
+  $('sync').innerHTML=n?'<span style="color:var(--rec)">'+n+' modification(s) en attente de connexion</span> · gardées sur ce téléphone':'<span style="color:var(--ok)">✓</span> Tout est sauvegardé en ligne';
+}
+window.addEventListener('online',flush);
+setInterval(flush,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush()});
+
+/* ---------- jours ---------- */
+function blankDay(date){return{date,debut:'',fin:'',courses:[]}}
+function fmtLong(date){const [y,m,d]=date.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
+function cacheKey(date){return 'fr:'+view.id+':day:'+date}
+async function loadDay(date){
+  day=LS.get(cacheKey(date))||blankDay(date);renderAll();
+  if(!sb)return;
+  if(!ro())await flush();
+  try{
+    const[c,f]=await Promise.all([sb.from('courses').select('*').eq('user_id',view.id).eq('jour',date),sb.from('feuilles').select('*').eq('user_id',view.id).eq('jour',date).maybeSingle()]);
+    if(c.error)throw c.error;
+    if(day.date!==date)return;
+    const pend=ops();
+    const pendIds=new Set(pend.filter(x=>x.t==='course'&&x.d.jour===date).map(x=>x.d.id)),delIds=new Set(pend.filter(x=>x.t==='del').map(x=>x.d.id));
+    const server=c.data.filter(x=>!pendIds.has(x.id)&&!delIds.has(x.id)).map(fromRow);
+    const local=day.courses.filter(x=>pendIds.has(x.id));
+    day.courses=[...server,...local];
+    if(f.data&&!pend.some(x=>x.t==='feuille'&&x.d.jour===date)){day.debut=f.data.debut||'';day.fin=f.data.fin||''}
+    LS.set(cacheKey(date),day);renderAll();
+  }catch(e){$('sync').textContent='Hors ligne : affichage de la copie du téléphone'}
+}
+const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh});
+function saveLocal(){LS.set(cacheKey(day.date),day)}
+function pushCourse(c){saveLocal();queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:me.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,updated_at:new Date().toISOString()}})}
+function pushFeuille(){saveLocal();queue({t:'feuille',key:'f'+day.date,d:{user_id:me.id,jour:day.date,debut:day.debut,fin:day.fin,updated_at:new Date().toISOString()}})}
+function pushProfil(){LS.set(K('me'),me);queue({t:'profil',key:'p',d:{nom:me.nom,vehicule:me.vehicule,signature:me.signature}})}
+
+/* ---------- rendu ---------- */
+function sorted(){return [...day.courses].sort((a,b)=>(a.hd||'99').localeCompare(b.hd||'99'))}
+function autoDeb(){const t=day.courses.map(c=>c.hd).filter(Boolean).sort();return t[0]||''}
+function autoFin(){const t=day.courses.map(c=>c.ha||c.hd).filter(Boolean).sort();return t[t.length-1]||''}
+function renderAll(){
+  const r=ro();
+  $('fDate').value=day.date;$('dLong').textContent=fmtLong(day.date);
+  $('fChauf').value=view.nom||'';$('fVeh').value=view.vehicule||'';
+  $('fDeb').value=day.debut;$('fFin').value=day.fin;
+  for(const id of['fChauf','fVeh','fDeb','fFin'])$(id).disabled=r;
+  $('dict').hidden=$('sigBox').hidden=r;
+  $('viewBar').hidden=!r;$('viewTxt').textContent=r?'Feuille de '+(view.nom||'chauffeur')+' · lecture seule':'';
+  if(r){$('ed').hidden=true;editing=null}
+  renderList();status();
+}
+function renderList(){
+  const cs=sorted();
+  const km=cs.reduce((s,c)=>s+(parseFloat(String(c.km).replace(',','.'))||0),0);
+  $('tot').textContent=cs.length?cs.length+' course'+(cs.length>1?'s':'')+' · '+km.toLocaleString('fr-FR')+' km':'';
+  $('list').innerHTML=cs.length?cs.map(c=>`<button class="cr" data-id="${esc(c.id)}">
+    <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
+    <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}</div></button>`).join('')
+    :'<div class="empty">Aucune course pour ce jour.'+(ro()?'':' Dictez la première ci-dessus.')+'</div>';
+  $('fDeb').placeholder=autoDeb();$('fFin').placeholder=autoFin();
+}
+$('list').addEventListener('click',e=>{if(ro())return;const b=e.target.closest('.cr');if(!b)return;const c=day.courses.find(x=>x.id===b.dataset.id);if(c)openEd(c,true)});
+
+/* ---------- en-tête ---------- */
+$('fDate').addEventListener('change',e=>{if(e.target.value){loadDay(e.target.value);if(me.role==='patron')loadBoss()}});
+$('fChauf').addEventListener('change',e=>{me.nom=e.target.value.trim();view=me;showMe();pushProfil()});
+$('fVeh').addEventListener('change',e=>{me.vehicule=e.target.value.trim();view=me;pushProfil()});
+$('fDeb').addEventListener('change',e=>{day.debut=e.target.value;pushFeuille()});
+$('fFin').addEventListener('change',e=>{day.fin=e.target.value;pushFeuille()});
+
+/* ---------- patron ---------- */
+let team=[];
+async function loadBoss(){
+  try{
+    const date=day.date;
+    const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('user_id,km').eq('jour',date),sb.from('config').select('code').maybeSingle()]);
+    if(p.error)throw p.error;
+    team=p.data;if(k.data)$('bCode').textContent=k.data.code;
+    const agg={};for(const r of c.data||[]){const a=agg[r.user_id]||(agg[r.user_id]={n:0,km:0});a.n++;a.km+=parseFloat(String(r.km).replace(',','.'))||0}
+    $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0};return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
+  }catch(e){$('bRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
+}
+$('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);window.scrollTo({top:0,behavior:'smooth'})});
+$('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
+
+/* ---------- éditeur ---------- */
+const F={client:'eCli',hd:'eHd',ld:'eLd',ha:'eHa',la:'eLa',km:'eKm',veh:'eVeh'};
+function openEd(c,existing){
+  editing={c:Object.assign({id:newId()},c),existing};
+  for(const k in F)$(F[k]).value=editing.c[k]??'';
+  if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
+  $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
+  $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
+  $('ed').scrollIntoView({behavior:'smooth',block:'start'});updQueue();
+}
+function closeEd(){editing=null;$('ed').hidden=true;if(pending.length)openEd(pending.shift(),false);else updQueue()}
+function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':''}
+$('ed').addEventListener('submit',e=>{
+  e.preventDefault();if(!editing||ro())return;
+  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();
+  const i=day.courses.findIndex(x=>x.id===c.id);
+  if(i>=0)day.courses[i]=c;else day.courses.push(c);
+  pushCourse(c);renderList();closeEd();
+});
+$('eCancel').addEventListener('click',closeEd);
+let delArm=0;
+$('eDel').addEventListener('click',()=>{
+  if(Date.now()-delArm>3000){delArm=Date.now();$('eDel').textContent='Confirmer la suppression';return}
+  const id=editing.c.id;day.courses=day.courses.filter(x=>x.id!==id);
+  setOps(ops().filter(x=>x.key!=='c'+id));saveLocal();queue({t:'del',key:'d'+id,d:{id}});renderList();closeEd();
+});
+$('bManual').addEventListener('click',()=>openEd({},false));
+
+/* ---------- analyse de la dictée ---------- */
+function hm(h,m){h=+h;m=+(m||0);if(isNaN(h)||h>23||m>59)return'';return pad2(h)+':'+pad2(m)}
+const MOTS={une:1,un:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,'dix-sept':17,'dix-huit':18,'dix-neuf':19,vingt:20,'vingt-et-une':21,'vingt-deux':22,'vingt-trois':23};
+function localParse(text){
+  const out=[];
+  const parts=text.split(/\b(?:course suivante|nouvelle course|autre course)\b|\n+/i).map(s=>s.trim()).filter(Boolean);
+  for(const p of parts){
+    let t=p.replace(/\b(midi|minuit)\b/gi,m=>m.toLowerCase()==='midi'?'12h':'0h');
+    t=t.replace(/\b(une|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|dix-sept|dix-huit|dix-neuf|vingt|vingt-et-une|vingt-deux|vingt-trois)\s+heures?\b/gi,(m,w)=>MOTS[w.toLowerCase()]+'h');
+    t=t.replace(/(\d{1,2})\s*h(?:eures?)?\s*et quart/gi,'$1h15').replace(/(\d{1,2})\s*h(?:eures?)?\s*et demie?/gi,'$1h30').replace(/(\d{1,2})\s*h(?:eures?)?\s*moins le quart/gi,(m,h)=>(+h-1)+'h45');
+    const times=[...t.matchAll(/\b(\d{1,2})\s*(?:h|heures?|:)\s*(\d{2})?\b/gi)].map(m=>hm(m[1],m[2])).filter(Boolean);
+    const kmM=t.match(/(\d+(?:[.,]\d+)?)\s*(?:km|kms|kilom[eè]tres?)/i);
+    const stop='(?=,|\\.|;| départ| de | à | depuis |$)';
+    const cliM=t.match(new RegExp('(?:client|cliente|patient|patiente)\\s*:?\\s*([^,.;]+?)'+stop,'i'))||t.match(new RegExp('\\b((?:madame|monsieur|mme|m\\.|mademoiselle)\\s+[^,.;]+?)'+stop,'i'));
+    const depM=t.match(/(?:départ|depuis|prise en charge|pris(?:e)? à)\s*(?:à\s*)?(?:\d{1,2}\s*h\s*\d{0,2}\s*)?(?:de|du|des|à|au|d')?\s*([^,.;]+?)(?=,|\.|;| arriv| jusqu| vers | pour |$)/i)||t.match(/\bde (?:la |l'|chez )?([^,.;]+?)\s+(?:à|a|vers|jusqu'à|pour)\s/i);
+    const arrM=t.match(/(?:arrivée|arrivé|déposée?|destination|jusqu'à|vers)\s*(?:à\s*)?(?:\d{1,2}\s*h\s*\d{0,2}\s*)?(?:à|au|aux|à la|de)?\s*([^,.;]+?)(?=,|\.|;|\d+\s*(?:km|kilo)|$)/i);
+    const clean=s=>s?s.replace(/\b\d{1,2}\s*h\s*\d{0,2}\b/gi,'').replace(/^(?:à|de|du|au)\s+/i,'').replace(/\s+/g,' ').trim():'';
+    out.push({client:cliM?clean(cliM[1]):'',hd:times[0]||'',ld:depM?clean(depM[1]):'',ha:times[1]||'',la:arrM?clean(arrM[1]):'',km:kmM?kmM[1].replace('.',','):'',veh:''});
+  }
+  return out;
+}
+$('bParse').addEventListener('click',()=>{
+  const text=$('tx').value.trim();
+  if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
+  const res=localParse(text);
+  if(!res.length){$('pStat').textContent='Rien compris, essayez de reformuler.';return}
+  $('pStat').textContent=res.length>1?res.length+' courses repérées, vérifiez-les une par une.':'Course repérée, vérifiez puis enregistrez.';
+  $('tx').value='';pending=res.slice(1);openEd(res[0],false);
+});
+
+/* ---------- micro ---------- */
+let rec=null,listening=false,base='';
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function setMicTxt(on){$('micTxt').innerHTML=on?'<strong>Appuyez et parlez</strong>Appuyez à nouveau pour arrêter, puis « Ajouter à la feuille ».':'<strong>Dictez votre course</strong>Utilisez le micro du clavier de votre téléphone dans la zone ci-dessous.'}
+function setL(on){listening=on;$('micb').classList.toggle('on',on);$('micb').setAttribute('aria-label',on?'Arrêter la dictée':'Dicter une course')}
+$('micb').addEventListener('click',()=>{
+  if(listening){try{rec.stop()}catch(e){}return}
+  rec=new SR();rec.lang='fr-FR';rec.continuous=true;rec.interimResults=true;
+  base=$('tx').value?$('tx').value.replace(/\s*$/,' '):'';
+  rec.onresult=e=>{let fin='',int='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript+' ';else int+=r[0].transcript}base+=fin;$('tx').value=base+int};
+  rec.onstart=()=>setL(true);rec.onend=()=>{setL(false);$('tx').value=base.trim()};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('pStat').textContent='Micro refusé : autorisez-le dans les réglages, ou utilisez le micro du clavier.'};
+  try{rec.start()}catch(e){}
+});
+if(SR){$('micb').hidden=false;setMicTxt(true)}
+
+/* ---------- signature ---------- */
+const pad=$('pad'),pctx=pad.getContext('2d');let drawing=false,dirty=false;
+function sizePad(){const r=pad.getBoundingClientRect();if(!r.width)return;const dpr=window.devicePixelRatio||1;pad.width=r.width*dpr;pad.height=r.height*dpr;pctx.setTransform(dpr,0,0,dpr,0,0);pctx.lineWidth=2.2;pctx.lineCap='round';pctx.lineJoin='round';pctx.strokeStyle='#1d3a8f';
+  if(me&&me.signature){const im=new Image();im.onload=()=>pctx.drawImage(im,0,0,r.width,r.height);im.src=me.signature}}
+const padRO=new ResizeObserver(sizePad);padRO.observe(pad);
+const pt=e=>{const r=pad.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+pad.addEventListener('pointerdown',e=>{drawing=true;dirty=true;pad.setPointerCapture(e.pointerId);const[x,y]=pt(e);pctx.beginPath();pctx.moveTo(x,y)});
+pad.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=pt(e);pctx.lineTo(x,y);pctx.stroke()});
+pad.addEventListener('pointerup',()=>{drawing=false});
+$('sClear').addEventListener('click',()=>{pctx.clearRect(0,0,pad.width,pad.height);me.signature='';dirty=false;pushProfil();$('sStat').textContent='Signature effacée.'});
+$('sSave').addEventListener('click',()=>{me.signature=pad.toDataURL('image/png');dirty=false;pushProfil();$('sStat').textContent='Signature gardée, elle sera reprise sur chaque feuille.'});
+
+/* ---------- PDF ---------- */
+function buildPdf(){
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const cs=sorted(),W=297,M=12;
+  const cols=[['NOM CLIENT',52],['HEURE',17],['LIEU',62],['HEURE',17],['LIEU',62],['KMS',18],['VÉHICULE',45]];
+  const rowsPerPage=18,pages=Math.max(1,Math.ceil(cs.length/rowsPerPage));
+  const sig=(!ro()&&dirty)?pad.toDataURL('image/png'):view.signature;
+  const [y,m,d]=day.date.split('-');
+  for(let p=0;p<pages;p++){
+    if(p)doc.addPage();
+    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('FEUILLE DE ROUTE',W/2,14,{align:'center'});
+    doc.setLineWidth(.3);doc.rect(M,19,W-2*M,26);
+    doc.setFontSize(9);
+    doc.text('CHAUFFEUR',M+3,26);doc.text('HEURE DÉBUT SERVICE',M+3,34);doc.text('HEURE FIN SERVICE',M+3,42);
+    doc.text('DATE',170,26);doc.text('SIGNATURE',170,34);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text(view.nom||'',M+45,26);doc.text(day.debut||autoDeb(),M+45,34);doc.text(day.fin||autoFin(),M+45,42);
+    doc.text(d+'/'+m+'/'+y,195,26);
+    if(sig){try{doc.addImage(sig,'PNG',195,28,50,16)}catch(e){}}
+    if(pages>1){doc.setFontSize(8);doc.text('Page '+(p+1)+'/'+pages,W-M,14,{align:'right'})}
+    let ty=50;const hh=6;
+    doc.setFont('helvetica','bold');doc.setFontSize(8);
+    doc.rect(M+52,ty,79,hh);doc.text('DÉPART',M+52+39.5,ty+4,{align:'center'});
+    doc.rect(M+131,ty,79,hh);doc.text('ARRIVÉE',M+131+39.5,ty+4,{align:'center'});
+    ty+=hh;let x=M;
+    for(const[n,w]of cols){doc.rect(x,ty,w,hh);doc.text(n,x+1.5,ty+4);x+=w}
+    ty+=hh;
+    const rh=(210-ty-10)/rowsPerPage;
+    doc.setFont('helvetica','normal');
+    for(let r=0;r<rowsPerPage;r++){
+      const c=cs[p*rowsPerPage+r];x=M;
+      const vals=c?[c.client,c.hd,c.ld,c.ha,c.la,c.km,c.veh||view.vehicule]:['','','','','','',''];
+      cols.forEach(([n,w],i)=>{doc.rect(x,ty,w,rh);const v=String(vals[i]||'');if(v){const lines=doc.splitTextToSize(v,w-3).slice(0,2);doc.setFontSize(lines.length>1?7:8.5);doc.text(lines,x+1.5,ty+(lines.length>1?3.3:rh/2+1.3))}x+=w});
+      ty+=rh;
+    }
+  }
+  return doc;
+}
+function pdfFile(){const name='Feuille de route '+(view.nom?view.nom+' ':'')+day.date+'.pdf';return new File([buildPdf().output('blob')],name,{type:'application/pdf'})}
+$('bPdf').addEventListener('click',()=>{
+  const f=pdfFile();const url=URL.createObjectURL(f);
+  const a=document.createElement('a');a.href=url;a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);$('oStat').textContent='PDF prêt : '+f.name;
+});
+try{if(navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.pdf',{type:'application/pdf'})]}))$('bShare').hidden=false}catch(e){}
+$('bShare').addEventListener('click',async()=>{
+  const f=pdfFile();
+  try{await navigator.share({files:[f],title:f.name});$('oStat').textContent='PDF envoyé.'}catch(e){if(e.name!=='AbortError')$('oStat').textContent='Envoi impossible, utilisez « Télécharger ».'}
+});
+
+/* ---------- démarrage ---------- */
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if(!sb){$('auth').hidden=false;$('aErr').textContent='Application pas encore configurée.'}
+else{
+  let started=false;
+  sb.auth.getSession().then(({data})=>{if(data.session){started=true;start(data.session)}else $('auth').hidden=false});
+  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&session&&!started){started=true;start(session)}});
+}
+}
+</script>
+</body>
+</html>
