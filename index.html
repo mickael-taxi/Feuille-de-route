@@ -218,6 +218,10 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
       <h2>Nouveau chauffeur</h2>
       <div class="sync">Envoyez-lui le lien de l'appli et ce code entreprise :</div>
       <div class="code" id="bCode">…</div>
+      <label for="bLink" style="margin-top:12px">Lien de l'appli</label>
+      <input id="bLink" readonly value="https://mickael-taxi.github.io/Feuille-de-route/">
+      <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="bShareNew">Envoyer le lien et le code</button><button class="btn" type="button" id="bCopyNew">Copier</button></div>
+      <div class="sync" id="newStat" aria-live="polite"></div>
     </div>
   </div>
 </section>
@@ -779,6 +783,12 @@ async function loadBoss(){
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
   }catch(e){if(run===bossRun)$('bRows').innerHTML='<div class="sync">Hors ligne : chiffres indisponibles pour le moment.</div>'}
 }
+const APP_URL='https://mickael-taxi.github.io/Feuille-de-route/';
+function msgNew(){const c=$('bCode').textContent.trim();return 'Bonjour, voici l’appli Feuille de route : '+APP_URL+'\n\nOuvre le lien avec Safari, appuie sur Partager puis « Sur l’écran d’accueil ». Crée ton compte avec ton e-mail et le code entreprise : '+(c&&c!=='…'?c:'(demande-le au régulateur)')}
+$('bLink').addEventListener('focus',e=>e.target.select());
+$('bShareNew').addEventListener('click',async()=>{const t=msgNew();try{if(navigator.share){await navigator.share({title:'Feuille de route',text:t});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(t);$('newStat').textContent='✓ Message copié : collez-le dans WhatsApp ou SMS.'}catch(e){$('newStat').textContent='Copiez le lien ci-dessus à la main.'}});
+$('bCopyNew').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(msgNew());toast('Lien et code copiés')}catch(e){$('bLink').select();$('newStat').textContent='Sélectionnez le lien et copiez-le.'}});
 $('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);showTab('Feuille')});
 $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 
