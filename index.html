@@ -190,7 +190,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
         <div><label for="t_pctNuit">Majoration nuit (%)</label><input id="t_pctNuit" inputmode="decimal"></div>
         <div><label for="t_nuitDe">Nuit à partir de</label><input id="t_nuitDe" type="time"></div>
         <div><label for="t_nuitA">Nuit jusqu'à</label><input id="t_nuitA" type="time"></div>
-        <div><label for="t_pctWe">Majoration dimanche et férié (%)</label><input id="t_pctWe" inputmode="decimal"></div>
+        <div><label for="t_pctWe">Majoration week-end (sam. 12 h → lun. 8 h) et jours fériés (%)</label><input id="t_pctWe" inputmode="decimal"></div>
         <div><label for="t_partage2">Réduction 2 patients (%)</label><input id="t_partage2" inputmode="decimal"></div>
         <div><label for="t_partage3">Réduction 3 patients (%)</label><input id="t_partage3" inputmode="decimal"></div>
         <div><label for="t_partage4">Réduction 4 patients (%)</label><input id="t_partage4" inputmode="decimal"></div>
@@ -522,21 +522,24 @@ $('fDeb').addEventListener('change',e=>{day.debut=e.target.value;pushFeuille()})
 $('fFin').addEventListener('change',e=>{day.fin=e.target.value;pushFeuille()});
 
 /* ---------- chiffre d'affaires (patron uniquement) ---------- */
-const TDEF={forfait:13,kmInclus:4,prixKm:'',majVille:15,villeDefaut:true,majPmr:30,pctNuit:0,pctWe:0,nuitDe:'20:00',nuitA:'08:00',partage2:0,partage3:0,partage4:0};
+const TDEF={forfait:13,kmInclus:4,prixKm:1.07,majVille:15,villeDefaut:true,majPmr:30,pctNuit:50,pctWe:50,nuitDe:'20:00',nuitA:'08:00',partage2:0,partage3:0,partage4:0};
 let T=null;
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:n};
 const eur=v=>v==null?'':v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 function paques(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
-function ferie(date){const [y,m,d]=date.split('-').map(Number);const dt=new Date(y,m-1,d);if(dt.getDay()===0)return true;
+function ferie(date){const [y,m,d]=date.split('-').map(Number);
   const f=['01-01','05-01','05-08','07-14','08-15','11-01','11-11','12-25'];if(f.includes(date.slice(5)))return true;
   const p=paques(y);for(const off of[1,39,50]){const x=new Date(p.getFullYear(),p.getMonth(),p.getDate()+off);if(x.getMonth()===m-1&&x.getDate()===d)return true}return false}
+/* week-end : du samedi 12 h au lundi 8 h ; jours fériés : toute la journée */
+function weekend(date,hd){if(ferie(date))return true;const [y,m,d]=date.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=hd||'12:00';
+  return (w===6&&t>='12:00')||w===0||(w===1&&t<'08:00')}
 function nuit(hd){if(!T||!hd)return false;const a=T.nuitDe||'20:00',b=T.nuitA||'08:00';return a>b?(hd>=a||hd<b):(hd>=a&&hd<b)}
 function caCourse(c,date){
   if(!T)return null;
   if(c.type==='prive')return c.prix===''||c.prix==null?null:num(c.prix);
   if(T.prixKm===''||T.prixKm==null)return null;
   let m=num(T.forfait)+Math.max(0,num(c.km)-num(T.kmInclus))*num(T.prixKm)+(T.villeDefaut?num(T.majVille):0)+(c.pmr?num(T.majPmr):0);
-  const pct=Math.max(ferie(date)?num(T.pctWe):0,nuit(c.hd)?num(T.pctNuit):0);m*=1+pct/100;
+  const pct=Math.max(weekend(date,c.hd)?num(T.pctWe):0,nuit(c.hd)?num(T.pctNuit):0);m*=1+pct/100;
   const n=+c.nb||1,red=n>=4?num(T.partage4):n===3?num(T.partage3):n===2?num(T.partage2):0;m*=1-red/100;
   return Math.round(m*100)/100}
 function caJour(list,date){let s=0,miss=0;for(const c of list){const v=caCourse(c,date);if(v==null)miss++;else s+=v}return{s:Math.round(s*100)/100,miss}}
