@@ -152,6 +152,19 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .boss .btn{min-height:40px;padding:6px 12px;font-size:15px}
 .code{font-family:"Barlow Condensed",sans-serif;font-size:24px;color:var(--pen);letter-spacing:.04em}
 .stack{display:grid;gap:12px}
+.drvs{display:grid;gap:10px;margin-top:10px}
+.drv{border:1px solid var(--line);border-radius:14px;padding:12px}
+.drv.all{background:var(--penbg);border-color:transparent}
+.drv .dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.drv .dh b{font-size:17px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g3 div{background:var(--card);border-radius:10px;padding:8px}
+.drv:not(.all) .g3 div{background:var(--bg)}
+.g3 span{display:block;font-size:12px;color:var(--mute)}
+.g3 strong{display:block;font-family:"Barlow Condensed",sans-serif;font-size:clamp(17px,5.2vw,22px);line-height:1.1;white-space:nowrap;color:var(--ok)}
+.g3 small{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+.tsum{display:grid;gap:4px;font-size:15px;margin-top:8px}
+.tsum b{font-weight:600}
 .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .tg .w2{grid-column:1/-1}
 .tp{display:grid;gap:8px}
@@ -161,16 +174,10 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <section id="tabEquipe" hidden>
   <div class="stack">
     <div class="card boss" id="boss">
-      <h2>Mes chauffeurs</h2>
-      <div class="sync">Choisissez le jour avec les flèches en haut.</div>
-      <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th class="num">CA</th><th></th></tr></thead><tbody id="bRows"></tbody></table>
+      <h2>Chiffre d'affaires</h2>
+      <div class="sync" id="bPer">Choisissez le jour avec les flèches en haut.</div>
+      <div id="bRows" class="drvs"></div>
       <div class="sync" id="bTot"></div>
-    </div>
-    <div class="card boss">
-      <h2 id="mTitle">Chiffre d'affaires du mois</h2>
-      <div class="sync">Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.</div>
-      <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th class="num">CA</th></tr></thead><tbody id="mRows"></tbody></table>
-      <div class="sync" id="mTot"></div>
     </div>
     <div class="card boss">
       <h2>Export du mois</h2>
@@ -181,6 +188,9 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
     <div class="card boss">
       <h2>Tarifs CPAM</h2>
       <div class="sync">Ces montants servent au calcul. Ils ne sont visibles et modifiables que par les comptes patron.</div>
+      <div class="tsum" id="tSum"></div>
+      <div class="row" style="margin-top:12px" id="tLock"><button class="btn" id="tEdit" type="button">🔒 Modifier les tarifs</button></div>
+      <div id="tForm" hidden>
       <div class="tg">
         <div><label for="t_forfait">Forfait prise en charge (€)</label><input id="t_forfait" inputmode="decimal"></div>
         <div><label for="t_kmInclus">Km inclus dans le forfait</label><input id="t_kmInclus" inputmode="decimal"></div>
@@ -198,7 +208,8 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
         <div><label for="t_partage4">Réduction 4 patients (%)</label><input id="t_partage4" inputmode="decimal"></div>
       </div>
       <div style="margin-top:12px"><label>Chauffeurs avec une licence parisienne</label><div id="tParis" class="tp"></div></div>
-      <div class="row" style="margin-top:12px"><button class="btn pri" id="tSave">Enregistrer les tarifs</button></div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="tSave">Enregistrer les tarifs</button><button class="btn" id="tCancel" type="button">Annuler</button></div>
+      </div>
       <div class="sync" id="tStat"></div>
     </div>
     <div class="card boss">
@@ -564,24 +575,42 @@ function caJour(list,date,uid){let s=0,miss=0;for(const c of list){const v=caCou
 function renderParis(){if(!T)return;const L=T.paris||[];$('tParis').innerHTML=team.length?team.map(t=>`<label class="chk"><input type="checkbox" value="${esc(t.id)}"${L.includes(t.id)?' checked':''}> ${esc(t.nom||'Sans nom')}</label>`).join(''):'<span class="sync">Liste des chauffeurs en chargement…</span>'}
 async function loadTarifs(){try{const{data,error}=await sb.from('tarifs').select('data').eq('id',1).maybeSingle();if(error)throw error;T=Object.assign({},TDEF,(data&&data.data)||{});fillTarifs();renderList()}catch(e){T=null;$('tStat').textContent='Tarifs indisponibles : la mise à jour de la base n’a pas encore été faite.'}}
 const TF=['forfait','kmInclus','prixKm','prixKmParis','majVille','majPmr','pctNuit','pctWe','nuitDe','nuitA','partage2','partage3','partage4'];
-function fillTarifs(){if(!T)return;for(const k of TF)$('t_'+k).value=T[k]==null?'':String(T[k]).replace('.',',');$('t_villeDefaut').checked=!!T.villeDefaut;renderParis();$('tStat').textContent=T.prixKm===''?'Renseignez au moins le tarif au km pour lancer le calcul.':'Tarifs enregistrés.'}
+function tarifsLock(on){$('tForm').hidden=on;$('tLock').hidden=!on;$('tSum').hidden=!on}
+function tarifsSummary(){if(!T)return;const f=v=>String(v).replace('.',',');const P=(T.paris||[]).map(id=>(team.find(t=>t.id===id)||{}).nom).filter(Boolean);
+  $('tSum').innerHTML=[['Prise en charge',f(T.forfait)+' € ('+f(T.kmInclus)+' km inclus)'],['Km au-delà',f(T.prixKm)+' € · licence parisienne '+f(T.prixKmParis)+' €'],['Forfait agglomération',f(T.majVille)+' €'+(T.villeDefaut?' (toutes les courses)':' (non appliqué)')],['Nuit',(T.pctNuit?'+'+f(T.pctNuit)+' % de '+T.nuitDe+' à '+T.nuitA:'aucune')],['Week-end et fériés',T.pctWe?'+'+f(T.pctWe)+' % (sam. 12 h → lun. 8 h)':'aucune'],['PMR','+'+f(T.majPmr)+' €'],['Licence parisienne',P.length?P.join(', '):'aucun chauffeur']].map(([a,b])=>'<div><b>'+esc(a)+' :</b> '+esc(b)+'</div>').join('')}
+$('tEdit').addEventListener('click',()=>{fillTarifs();tarifsLock(false)});
+$('tCancel').addEventListener('click',()=>{fillTarifs();tarifsLock(true)});
+function fillTarifs(){if(!T)return;tarifsSummary();for(const k of TF)$('t_'+k).value=T[k]==null?'':String(T[k]).replace('.',',');$('t_villeDefaut').checked=!!T.villeDefaut;renderParis();$('tStat').textContent=T.prixKm===''?'Renseignez au moins le tarif au km pour lancer le calcul.':'Tarifs enregistrés.'}
 $('tSave').addEventListener('click',async()=>{const d={};for(const k of TF){const v=$('t_'+k).value.trim();d[k]=/^(nuit)/.test(k)?v:(v===''?'':num(v))}d.villeDefaut=$('t_villeDefaut').checked;d.paris=[...$('tParis').querySelectorAll('input:checked')].map(x=>x.value);
-  $('tSave').disabled=true;try{const{error}=await sb.from('tarifs').update({data:d,updated_at:new Date().toISOString()}).eq('id',1);if(error)throw error;T=Object.assign({},TDEF,d);fillTarifs();renderList();loadBoss();toast('Tarifs enregistrés')}catch(e){$('tStat').textContent='Enregistrement impossible : '+(e.message||e)}$('tSave').disabled=false});
+  $('tSave').disabled=true;try{const{error}=await sb.from('tarifs').update({data:d,updated_at:new Date().toISOString()}).eq('id',1);if(error)throw error;T=Object.assign({},TDEF,d);fillTarifs();tarifsLock(true);renderList();loadBoss();toast('Tarifs enregistrés')}catch(e){$('tStat').textContent='Enregistrement impossible : '+(e.message||e)}$('tSave').disabled=false});
 
 /* ---------- patron ---------- */
 let team=[];
+let bossRun=0;
+const ymd=dt=>dt.getFullYear()+'-'+pad2(dt.getMonth()+1)+'-'+pad2(dt.getDate());
+function periodes(date){const [y,m,d]=date.split('-').map(Number);const dt=new Date(y,m-1,d);const w=(dt.getDay()+6)%7;
+  const ws=new Date(y,m-1,d-w),we=new Date(y,m-1,d-w+6),ms=new Date(y,m-1,1),me_=new Date(y,m,0);
+  return{ws:ymd(ws),we:ymd(we),ms:ymd(ms),me:ymd(me_),from:ymd(ws<ms?ws:ms),to:ymd(we>me_?we:me_),
+    lw:'Semaine du '+ws.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' au '+we.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),lm:MOIS[m-1]+' '+y}}
 async function loadBoss(){
+  const run=++bossRun;
   try{
-    const date=day.date;
-    const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('*').eq('jour',date),sb.from('config').select('code').maybeSingle()]);
-    if(p.error)throw p.error;
-    team=p.data;if(k.data)$('bCode').textContent=k.data.code;if(T&&!$('tParis').querySelector('input'))renderParis();
-    const agg={};for(const r of c.data||[]){const a=agg[r.user_id]||(agg[r.user_id]={n:0,km:0,l:[]});a.n++;a.km+=num(r.km);a.l.push(fromRow(r))}
-    let tot=0,miss=0;
-    $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0,l:[]};const ca=caJour(a.l,date,t.id);tot+=ca.s;miss+=ca.miss;return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(ca.s))+(ca.miss?' *':''):'–'}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
-    $('bTot').textContent=T?'Total du jour : '+eur(Math.round(tot*100)/100)+(miss?' · * '+miss+' course(s) sans prix (privée sans montant ou tarif au km manquant)':''):'';
-    loadMois();
-  }catch(e){$('bRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
+    const date=day.date,P=periodes(date);
+    const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('*').gte('jour',P.from).lte('jour',P.to).limit(20000),sb.from('config').select('code').maybeSingle()]);
+    if(p.error)throw p.error;if(c.error)throw c.error;if(run!==bossRun)return;
+    team=p.data;if(k.data)$('bCode').textContent=k.data.code;if(T){if(!$('tParis').querySelector('input'))renderParis();tarifsSummary()}
+    const z=()=>({n:0,km:0,ca:0,miss:0});const per={},all={j:z(),s:z(),m:z()};
+    const byDay={};for(const r of c.data||[]){const kk=r.user_id+'|'+r.jour;(byDay[kk]=byDay[kk]||{uid:r.user_id,date:r.jour,l:[]}).l.push(fromRow(r))}
+    for(const D of Object.values(byDay)){const a=per[D.uid]||(per[D.uid]={j:z(),s:z(),m:z()});const r=caJour(D.l,D.date,D.uid);const km=D.l.reduce((s,x)=>s+num(x.km),0);
+      const add=o=>{o.n+=D.l.length;o.km+=km;o.ca+=r.s;o.miss+=r.miss};
+      if(D.date===date){add(a.j);add(all.j)}if(D.date>=P.ws&&D.date<=P.we){add(a.s);add(all.s)}if(D.date>=P.ms&&D.date<=P.me){add(a.m);add(all.m)}}
+    const cell=(lab,o)=>`<div><span>${lab}</span><strong>${T?esc(eur(Math.round(o.ca*100)/100))+(o.miss?' *':''):'–'}</strong><small>${o.n} course${o.n>1?'s':''} · ${Math.round(o.km).toLocaleString('fr-FR')} km</small></div>`;
+    const bloc=(nom,a,btn,cls)=>`<div class="drv ${cls||''}"><div class="dh"><b>${esc(nom)}</b>${btn||''}</div><div class="g3">${cell('Jour',a.j)}${cell('Semaine',a.s)}${cell('Mois',a.m)}</div></div>`;
+    $('bPer').textContent=dayLabel(date)[0]+' · '+P.lw+' · '+P.lm;
+    $('bRows').innerHTML=bloc("Toute l'équipe",all,'','all')+team.map(t=>bloc((t.nom||'Sans nom')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`)).join('');
+    const miss=all.m.miss+(all.s.miss>all.m.miss?all.s.miss-all.m.miss:0);
+    $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
+  }catch(e){if(run===bossRun)$('bRows').innerHTML='<div class="sync">Hors ligne : chiffres indisponibles pour le moment.</div>'}
 }
 $('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);showTab('Feuille')});
 $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
@@ -599,19 +628,6 @@ async function fetchMois(){
   for(const r of f.data){const k=r.user_id+'|'+r.jour;if(days[k]){days[k].debut=r.debut||'';days[k].fin=r.fin||''}}
   return{Y,Mo,prof,days,label:MOIS[+Mo-1]+' '+Y};
 }
-let moisRun=0;
-async function loadMois(){
-  const run=++moisRun;
-  try{const M=await fetchMois();if(run!==moisRun)return;
-    $('mTitle').textContent="Chiffre d'affaires de "+M.label;
-    const per={};let tot=0,miss=0;
-    for(const D of Object.values(M.days)){const a=per[D.uid]||(per[D.uid]={n:0,km:0,ca:0,miss:0});a.n+=D.courses.length;for(const c of D.courses)a.km+=num(c.km);const r=caJour(D.courses,D.date,D.uid);a.ca+=r.s;a.miss+=r.miss;tot+=r.s;miss+=r.miss}
-    const ids=Object.keys(per).sort((x,y)=>String((M.prof[x]||{}).nom).localeCompare(String((M.prof[y]||{}).nom)));
-    $('mRows').innerHTML=ids.length?ids.map(id=>{const a=per[id];return`<tr><td>${esc((M.prof[id]||{}).nom||'Sans nom')}</td><td class="num">${a.n}</td><td class="num">${Math.round(a.km).toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(Math.round(a.ca*100)/100))+(a.miss?' *':''):'–'}</td></tr>`}).join(''):'<tr><td colspan="4">Aucune course ce mois-ci.</td></tr>';
-    $('mTot').textContent=T?'Total du mois : '+eur(Math.round(tot*100)/100)+(miss?' · * '+miss+' course(s) sans prix':''):'Renseignez les tarifs CPAM ci-dessous pour voir le chiffre d’affaires.';
-  }catch(e){if(run===moisRun)$('mRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
-}
-
 /* ---------- export du mois (patron) ---------- */
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const safe=s=>String(s||'Sans nom').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim()||'Sans nom';
