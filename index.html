@@ -396,7 +396,7 @@ async function start(session){
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
 }
-function showMe(){$('meName').textContent='Connecté'+(me.nom?' : '+me.nom:'')+(me.role==='patron'?' · compte patron':' · compte chauffeur');$('tEquipe').hidden=me.role!=='patron'}
+function showMe(){$('meName').textContent='Connecté'+(me.nom?' : '+me.nom:'')+' · '+(me.titre||(me.role==='patron'?'compte patron':'compte chauffeur'));$('tEquipe').hidden=me.role!=='patron'}
 
 /* ---------- synchronisation ---------- */
 function ops(){return LS.get(K('ops'))||[]}
@@ -596,7 +596,7 @@ async function loadBoss(){
   const run=++bossRun;
   try{
     const date=day.date,P=periodes(date);
-    const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('*').gte('jour',P.from).lte('jour',P.to).limit(20000),sb.from('config').select('code').maybeSingle()]);
+    const[p,c,k]=await Promise.all([sb.from('profils').select('*').order('nom'),sb.from('courses').select('*').gte('jour',P.from).lte('jour',P.to).limit(20000),sb.from('config').select('code').maybeSingle()]);
     if(p.error)throw p.error;if(c.error)throw c.error;if(run!==bossRun)return;
     team=p.data;if(k.data)$('bCode').textContent=k.data.code;if(T){if(!$('tParis').querySelector('input'))renderParis();tarifsSummary()}
     const z=()=>({n:0,km:0,ca:0,miss:0});const per={},all={j:z(),s:z(),m:z()};
@@ -607,7 +607,7 @@ async function loadBoss(){
     const cell=(lab,o)=>`<div><span>${lab}</span><strong>${T?esc(eur(Math.round(o.ca*100)/100))+(o.miss?' *':''):'–'}</strong><small>${o.n} course${o.n>1?'s':''} · ${Math.round(o.km).toLocaleString('fr-FR')} km</small></div>`;
     const bloc=(nom,a,btn,cls)=>`<div class="drv ${cls||''}"><div class="dh"><b>${esc(nom)}</b>${btn||''}</div><div class="g3">${cell('Jour',a.j)}${cell('Semaine',a.s)}${cell('Mois',a.m)}</div></div>`;
     $('bPer').textContent=dayLabel(date)[0]+' · '+P.lw+' · '+P.lm;
-    $('bRows').innerHTML=bloc("Toute l'équipe",all,'','all')+team.map(t=>bloc((t.nom||'Sans nom')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`)).join('');
+    $('bRows').innerHTML=bloc("Toute l'équipe",all,'','all')+team.map(t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`)).join('');
     const miss=all.m.miss+(all.s.miss>all.m.miss?all.s.miss-all.m.miss:0);
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
   }catch(e){if(run===bossRun)$('bRows').innerHTML='<div class="sync">Hors ligne : chiffres indisponibles pour le moment.</div>'}
