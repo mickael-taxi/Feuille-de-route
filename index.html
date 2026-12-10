@@ -154,6 +154,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .stack{display:grid;gap:12px}
 .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 .tg .w2{grid-column:1/-1}
+.tp{display:grid;gap:8px}
 .chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
 .chk input{width:22px;height:22px;min-height:0;-webkit-appearance:checkbox;appearance:auto}
 </style>
@@ -184,6 +185,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
         <div><label for="t_forfait">Forfait prise en charge (€)</label><input id="t_forfait" inputmode="decimal"></div>
         <div><label for="t_kmInclus">Km inclus dans le forfait</label><input id="t_kmInclus" inputmode="decimal"></div>
         <div><label for="t_prixKm">Tarif au km au-delà (€)</label><input id="t_prixKm" inputmode="decimal" placeholder="à renseigner"></div>
+        <div><label for="t_prixKmParis">Tarif au km licence parisienne (€)</label><input id="t_prixKmParis" inputmode="decimal"></div>
         <div><label for="t_majVille">Majoration grande ville (€)</label><input id="t_majVille" inputmode="decimal"></div>
         <div class="w2"><label class="chk"><input type="checkbox" id="t_villeDefaut"> Appliquer la majoration grande ville à toutes les courses</label></div>
         <div><label for="t_majPmr">Majoration PMR (€)</label><input id="t_majPmr" inputmode="decimal"></div>
@@ -195,6 +197,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
         <div><label for="t_partage3">Réduction 3 patients (%)</label><input id="t_partage3" inputmode="decimal"></div>
         <div><label for="t_partage4">Réduction 4 patients (%)</label><input id="t_partage4" inputmode="decimal"></div>
       </div>
+      <div style="margin-top:12px"><label>Chauffeurs avec une licence parisienne</label><div id="tParis" class="tp"></div></div>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="tSave">Enregistrer les tarifs</button></div>
       <div class="sync" id="tStat"></div>
     </div>
@@ -473,10 +476,10 @@ function renderList(){
   $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}</div></button></div>`).join('')
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}</div></button></div>`).join('')
     :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.':'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
   $('swHint').hidden=!cs.length||ro();
-  if(isPatron()&&T){const r=caJour(cs,day.date);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
+  if(isPatron()&&T){const r=caJour(cs,day.date,view.id);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
   $('fDeb').placeholder=autoDeb();$('fFin').placeholder=autoFin();
 }
 $('list').addEventListener('click',e=>{
@@ -522,7 +525,7 @@ $('fDeb').addEventListener('change',e=>{day.debut=e.target.value;pushFeuille()})
 $('fFin').addEventListener('change',e=>{day.fin=e.target.value;pushFeuille()});
 
 /* ---------- chiffre d'affaires (patron uniquement) ---------- */
-const TDEF={forfait:13,kmInclus:4,prixKm:1.07,majVille:15,villeDefaut:true,majPmr:30,pctNuit:50,pctWe:50,nuitDe:'20:00',nuitA:'08:00',partage2:0,partage3:0,partage4:0};
+const TDEF={paris:[],prixKmParis:1.22,forfait:13,kmInclus:4,prixKm:1.07,majVille:15,villeDefaut:true,majPmr:30,pctNuit:50,pctWe:50,nuitDe:'20:00',nuitA:'08:00',partage2:0,partage3:0,partage4:0};
 let T=null;
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:n};
 const eur=v=>v==null?'':v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
@@ -534,19 +537,21 @@ function ferie(date){const [y,m,d]=date.split('-').map(Number);
 function weekend(date,hd){if(ferie(date))return true;const [y,m,d]=date.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=hd||'12:00';
   return (w===6&&t>='12:00')||w===0||(w===1&&t<'08:00')}
 function nuit(hd){if(!T||!hd)return false;const a=T.nuitDe||'20:00',b=T.nuitA||'08:00';return a>b?(hd>=a||hd<b):(hd>=a&&hd<b)}
-function caCourse(c,date){
+function caCourse(c,date,uid){
   if(!T)return null;
   if(c.type==='prive')return c.prix===''||c.prix==null?null:num(c.prix);
   if(T.prixKm===''||T.prixKm==null)return null;
-  let m=num(T.forfait)+Math.max(0,num(c.km)-num(T.kmInclus))*num(T.prixKm)+(T.villeDefaut?num(T.majVille):0)+(c.pmr?num(T.majPmr):0);
+  const pk=(uid&&(T.paris||[]).includes(uid))?num(T.prixKmParis):num(T.prixKm);
+  let m=num(T.forfait)+Math.max(0,num(c.km)-num(T.kmInclus))*pk+(T.villeDefaut?num(T.majVille):0)+(c.pmr?num(T.majPmr):0);
   const pct=Math.max(weekend(date,c.hd)?num(T.pctWe):0,nuit(c.hd)?num(T.pctNuit):0);m*=1+pct/100;
   const n=+c.nb||1,red=n>=4?num(T.partage4):n===3?num(T.partage3):n===2?num(T.partage2):0;m*=1-red/100;
   return Math.round(m*100)/100}
-function caJour(list,date){let s=0,miss=0;for(const c of list){const v=caCourse(c,date);if(v==null)miss++;else s+=v}return{s:Math.round(s*100)/100,miss}}
+function caJour(list,date,uid){let s=0,miss=0;for(const c of list){const v=caCourse(c,date,uid);if(v==null)miss++;else s+=v}return{s:Math.round(s*100)/100,miss}}
+function renderParis(){if(!T)return;const L=T.paris||[];$('tParis').innerHTML=team.length?team.map(t=>`<label class="chk"><input type="checkbox" value="${esc(t.id)}"${L.includes(t.id)?' checked':''}> ${esc(t.nom||'Sans nom')}</label>`).join(''):'<span class="sync">Liste des chauffeurs en chargement…</span>'}
 async function loadTarifs(){try{const{data,error}=await sb.from('tarifs').select('data').eq('id',1).maybeSingle();if(error)throw error;T=Object.assign({},TDEF,(data&&data.data)||{});fillTarifs();renderList()}catch(e){T=null;$('tStat').textContent='Tarifs indisponibles : la mise à jour de la base n’a pas encore été faite.'}}
-const TF=['forfait','kmInclus','prixKm','majVille','majPmr','pctNuit','pctWe','nuitDe','nuitA','partage2','partage3','partage4'];
-function fillTarifs(){if(!T)return;for(const k of TF)$('t_'+k).value=T[k]==null?'':String(T[k]).replace('.',',');$('t_villeDefaut').checked=!!T.villeDefaut;$('tStat').textContent=T.prixKm===''?'Renseignez au moins le tarif au km pour lancer le calcul.':'Tarifs enregistrés.'}
-$('tSave').addEventListener('click',async()=>{const d={};for(const k of TF){const v=$('t_'+k).value.trim();d[k]=/^(nuit)/.test(k)?v:(v===''?'':num(v))}d.villeDefaut=$('t_villeDefaut').checked;
+const TF=['forfait','kmInclus','prixKm','prixKmParis','majVille','majPmr','pctNuit','pctWe','nuitDe','nuitA','partage2','partage3','partage4'];
+function fillTarifs(){if(!T)return;for(const k of TF)$('t_'+k).value=T[k]==null?'':String(T[k]).replace('.',',');$('t_villeDefaut').checked=!!T.villeDefaut;renderParis();$('tStat').textContent=T.prixKm===''?'Renseignez au moins le tarif au km pour lancer le calcul.':'Tarifs enregistrés.'}
+$('tSave').addEventListener('click',async()=>{const d={};for(const k of TF){const v=$('t_'+k).value.trim();d[k]=/^(nuit)/.test(k)?v:(v===''?'':num(v))}d.villeDefaut=$('t_villeDefaut').checked;d.paris=[...$('tParis').querySelectorAll('input:checked')].map(x=>x.value);
   $('tSave').disabled=true;try{const{error}=await sb.from('tarifs').update({data:d,updated_at:new Date().toISOString()}).eq('id',1);if(error)throw error;T=Object.assign({},TDEF,d);fillTarifs();renderList();loadBoss();toast('Tarifs enregistrés')}catch(e){$('tStat').textContent='Enregistrement impossible : '+(e.message||e)}$('tSave').disabled=false});
 
 /* ---------- patron ---------- */
@@ -556,10 +561,10 @@ async function loadBoss(){
     const date=day.date;
     const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('*').eq('jour',date),sb.from('config').select('code').maybeSingle()]);
     if(p.error)throw p.error;
-    team=p.data;if(k.data)$('bCode').textContent=k.data.code;
+    team=p.data;if(k.data)$('bCode').textContent=k.data.code;if(T&&!$('tParis').querySelector('input'))renderParis();
     const agg={};for(const r of c.data||[]){const a=agg[r.user_id]||(agg[r.user_id]={n:0,km:0,l:[]});a.n++;a.km+=num(r.km);a.l.push(fromRow(r))}
     let tot=0,miss=0;
-    $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0,l:[]};const ca=caJour(a.l,date);tot+=ca.s;miss+=ca.miss;return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(ca.s))+(ca.miss?' *':''):'–'}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
+    $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0,l:[]};const ca=caJour(a.l,date,t.id);tot+=ca.s;miss+=ca.miss;return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(ca.s))+(ca.miss?' *':''):'–'}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
     $('bTot').textContent=T?'Total du jour : '+eur(Math.round(tot*100)/100)+(miss?' · * '+miss+' course(s) sans prix (privée sans montant ou tarif au km manquant)':''):'';
     loadMois();
   }catch(e){$('bRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
@@ -586,7 +591,7 @@ async function loadMois(){
   try{const M=await fetchMois();if(run!==moisRun)return;
     $('mTitle').textContent="Chiffre d'affaires de "+M.label;
     const per={};let tot=0,miss=0;
-    for(const D of Object.values(M.days)){const a=per[D.uid]||(per[D.uid]={n:0,km:0,ca:0,miss:0});a.n+=D.courses.length;for(const c of D.courses)a.km+=num(c.km);const r=caJour(D.courses,D.date);a.ca+=r.s;a.miss+=r.miss;tot+=r.s;miss+=r.miss}
+    for(const D of Object.values(M.days)){const a=per[D.uid]||(per[D.uid]={n:0,km:0,ca:0,miss:0});a.n+=D.courses.length;for(const c of D.courses)a.km+=num(c.km);const r=caJour(D.courses,D.date,D.uid);a.ca+=r.s;a.miss+=r.miss;tot+=r.s;miss+=r.miss}
     const ids=Object.keys(per).sort((x,y)=>String((M.prof[x]||{}).nom).localeCompare(String((M.prof[y]||{}).nom)));
     $('mRows').innerHTML=ids.length?ids.map(id=>{const a=per[id];return`<tr><td>${esc((M.prof[id]||{}).nom||'Sans nom')}</td><td class="num">${a.n}</td><td class="num">${Math.round(a.km).toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(Math.round(a.ca*100)/100))+(a.miss?' *':''):'–'}</td></tr>`}).join(''):'<tr><td colspan="4">Aucune course ce mois-ci.</td></tr>';
     $('mTot').textContent=T?'Total du mois : '+eur(Math.round(tot*100)/100)+(miss?' · * '+miss+' course(s) sans prix':''):'Renseignez les tarifs CPAM ci-dessous pour voir le chiffre d’affaires.';
@@ -613,7 +618,7 @@ $('bExp').addEventListener('click',async()=>{
       if(n%10===0){$('expStat').textContent='Préparation… '+n+'/'+keys.length+' feuilles';await new Promise(r=>setTimeout(r,0))}
     }
     if(T){const L=['Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;PMR;Montant estimé (€)'];const totaux={};
-      for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date);totaux[nom]=(totaux[nom]||0)+(v||0);
+      for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date,D.uid);totaux[nom]=(totaux[nom]||0)+(v||0);
         L.push([nom,D.date,c.client,c.hd,c.ld,c.ha,c.la,c.km,c.type==='prive'?'Privée':'CPAM',c.nb||1,c.pmr?'Oui':'Non',v==null?'':String(v).replace('.',',')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(';'))}}
       L.push('');L.push('"Total par chauffeur"');for(const[n,v] of Object.entries(totaux))L.push('"'+n+'";;;;;;;;;;;"'+String(Math.round(v*100)/100).replace('.',',')+'"');
       root.file("Chiffre d'affaires "+Y+'-'+Mo+'.csv','\ufeff'+L.join('\r\n'))}
