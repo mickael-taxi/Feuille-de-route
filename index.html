@@ -105,6 +105,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <!-- ===== Onglet : Ma feuille ===== -->
 <section id="tabFeuille">
   <div class="sum"><div><b id="sN">0</b><span>courses</span></div><div><b id="sK">0</b><span>km</span></div><div><b id="sH">–</b><span>service</span></div></div>
+  <div class="card" id="sCA" hidden style="margin-bottom:12px;font-weight:600;color:var(--ok)"></div>
   <div class="svc">
     <div><label for="fDeb">Début de service</label><input type="time" id="fDeb"></div>
     <div><label for="fFin">Fin de service</label><input type="time" id="fFin"></div>
@@ -151,19 +152,51 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .boss .btn{min-height:40px;padding:6px 12px;font-size:15px}
 .code{font-family:"Barlow Condensed",sans-serif;font-size:24px;color:var(--pen);letter-spacing:.04em}
 .stack{display:grid;gap:12px}
+.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.tg .w2{grid-column:1/-1}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
+.chk input{width:22px;height:22px;min-height:0;-webkit-appearance:checkbox;appearance:auto}
 </style>
 <section id="tabEquipe" hidden>
   <div class="stack">
     <div class="card boss" id="boss">
       <h2>Mes chauffeurs</h2>
       <div class="sync">Choisissez le jour avec les flèches en haut.</div>
-      <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th></th></tr></thead><tbody id="bRows"></tbody></table>
+      <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th class="num">CA</th><th></th></tr></thead><tbody id="bRows"></tbody></table>
+      <div class="sync" id="bTot"></div>
+    </div>
+    <div class="card boss">
+      <h2 id="mTitle">Chiffre d'affaires du mois</h2>
+      <div class="sync">Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.</div>
+      <table><thead><tr><th>Chauffeur</th><th class="num">Courses</th><th class="num">Km</th><th class="num">CA</th></tr></thead><tbody id="mRows"></tbody></table>
+      <div class="sync" id="mTot"></div>
     </div>
     <div class="card boss">
       <h2>Export du mois</h2>
       <div class="sync">Un dossier par chauffeur, une feuille par jour, prêt à ranger dans Dropbox ou Google Drive. Le mois exporté est celui du jour affiché.</div>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="bExp">Exporter les feuilles du mois (PDF)</button></div>
       <div class="sync" id="expStat" aria-live="polite"></div>
+    </div>
+    <div class="card boss">
+      <h2>Tarifs CPAM</h2>
+      <div class="sync">Ces montants servent au calcul. Ils ne sont visibles et modifiables que par les comptes patron.</div>
+      <div class="tg">
+        <div><label for="t_forfait">Forfait prise en charge (€)</label><input id="t_forfait" inputmode="decimal"></div>
+        <div><label for="t_kmInclus">Km inclus dans le forfait</label><input id="t_kmInclus" inputmode="decimal"></div>
+        <div><label for="t_prixKm">Tarif au km au-delà (€)</label><input id="t_prixKm" inputmode="decimal" placeholder="à renseigner"></div>
+        <div><label for="t_majVille">Majoration grande ville (€)</label><input id="t_majVille" inputmode="decimal"></div>
+        <div class="w2"><label class="chk"><input type="checkbox" id="t_villeDefaut"> Appliquer la majoration grande ville à toutes les courses</label></div>
+        <div><label for="t_majPmr">Majoration PMR (€)</label><input id="t_majPmr" inputmode="decimal"></div>
+        <div><label for="t_pctNuit">Majoration nuit (%)</label><input id="t_pctNuit" inputmode="decimal"></div>
+        <div><label for="t_nuitDe">Nuit à partir de</label><input id="t_nuitDe" type="time"></div>
+        <div><label for="t_nuitA">Nuit jusqu'à</label><input id="t_nuitA" type="time"></div>
+        <div><label for="t_pctWe">Majoration dimanche et férié (%)</label><input id="t_pctWe" inputmode="decimal"></div>
+        <div><label for="t_partage2">Réduction 2 patients (%)</label><input id="t_partage2" inputmode="decimal"></div>
+        <div><label for="t_partage3">Réduction 3 patients (%)</label><input id="t_partage3" inputmode="decimal"></div>
+        <div><label for="t_partage4">Réduction 4 patients (%)</label><input id="t_partage4" inputmode="decimal"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="tSave">Enregistrer les tarifs</button></div>
+      <div class="sync" id="tStat"></div>
     </div>
     <div class="card boss">
       <h2>Nouveau chauffeur</h2>
@@ -264,6 +297,11 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .ed h2{grid-column:1/-1;margin:0;font-size:26px;color:var(--pen)}
 .ed .c6{grid-column:1/-1}.ed .c2{grid-column:span 2}.ed .c4{grid-column:span 4}.ed .c3{grid-column:span 3}
 .ed .row{grid-column:1/-1}
+.seg2{display:flex;gap:6px}
+.seg2 button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;color:var(--ink)}
+.seg2 button[aria-pressed=true]{background:var(--penbg);border-color:var(--pen);color:var(--pen)}
+.ed.prive .cpamOnly,.ed:not(.prive) .priveOnly{display:none}
+.cr .eur{display:block;color:var(--ok);font-size:15px}
 .ed .btn.pri{flex:2 1 200px;min-height:56px;font-size:18px}
 .toast{white-space:nowrap;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:60;background:var(--ok);color:#fff;font-weight:600;padding:12px 18px;border-radius:24px;box-shadow:var(--shadow);animation:up .2s ease-out}
 :root[data-theme=dark] .toast{color:#0d1220}
@@ -279,6 +317,10 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
   <div class="c4"><label for="eLa">Lieu d'arrivée</label><input id="eLa"></div>
   <div class="c3"><label for="eKm">Kilomètres</label><input id="eKm" inputmode="decimal"></div>
   <div class="c3"><label for="eVeh">Véhicule</label><input id="eVeh"></div>
+  <div class="c6"><label>Type de course</label><div class="seg2" id="eType"><button type="button" data-v="cpam">CPAM</button><button type="button" data-v="prive">Privée</button></div></div>
+  <div class="c4 cpamOnly"><label>Patients dans la voiture</label><div class="seg2" id="eNb"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></div>
+  <div class="c2 cpamOnly"><label>Fauteuil / PMR</label><div class="seg2" id="ePmr"><button type="button" data-v="0">Non</button><button type="button" data-v="1">Oui</button></div></div>
+  <div class="c6 priveOnly"><label for="ePrix">Prix de la course (€)</label><input id="ePrix" inputmode="decimal" placeholder="ex. 35,50"></div>
   <div class="row"><button class="btn pri" type="submit">Valider</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
 </form>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -303,6 +345,7 @@ let view=null;          // profil affiché (moi ou un chauffeur pour le patron)
 let day=null;           // {date,debut,fin,courses:[]}
 let editing=null,pending=[];
 const ro=()=>view&&me&&view.id!==me.id;
+const isPatron=()=>!!(me&&me.role==='patron');
 const K=s=>'fr:'+me.id+':'+s;
 
 /* ---------- connexion ---------- */
@@ -335,7 +378,7 @@ async function start(session){
   view=me;$('auth').hidden=true;$('app').hidden=false;showMe();
   await loadDay(today());
   try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
-  if(me.role==='patron')loadBoss();
+  if(me.role==='patron'){loadTarifs().then(loadBoss)}
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
 }
@@ -352,7 +395,8 @@ async function flush(){
   while(o.length){
     const op=o[0];let r;
     try{
-      if(op.t==='course')r=await sb.from('courses').upsert(op.d);
+      if(op.t==='course'){r=await sb.from('courses').upsert(op.d);
+        if(r.error&&/type|nb_patients|pmr|prix|column/i.test(r.error.message||'')){const d=Object.assign({},op.d);delete d.type;delete d.nb_patients;delete d.pmr;delete d.prix;r=await sb.from('courses').upsert(d)}}
       else if(op.t==='del')r=await sb.from('courses').delete().eq('id',op.d.id);
       else if(op.t==='feuille')r=await sb.from('feuilles').upsert(op.d);
       else if(op.t==='profil')r=await sb.from('profils').update(op.d).eq('id',me.id);
@@ -392,9 +436,9 @@ async function loadDay(date){
     LS.set(cacheKey(date),day);renderAll();
   }catch(e){$('sync').textContent='Hors ligne : affichage de la copie du téléphone'}
 }
-const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh});
+const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh,type:r.type||'cpam',nb:r.nb_patients||1,pmr:!!r.pmr,prix:r.prix||''});
 function saveLocal(){LS.set(cacheKey(day.date),day)}
-function pushCourse(c){saveLocal();queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:me.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,updated_at:new Date().toISOString()}})}
+function pushCourse(c){saveLocal();queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:me.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,type:c.type||'cpam',nb_patients:+c.nb||1,pmr:!!c.pmr,prix:c.prix||'',updated_at:new Date().toISOString()}})}
 function pushFeuille(){saveLocal();queue({t:'feuille',key:'f'+day.date,d:{user_id:me.id,jour:day.date,debut:day.debut,fin:day.fin,updated_at:new Date().toISOString()}})}
 function pushProfil(){LS.set(K('me'),me);queue({t:'profil',key:'p',d:{nom:me.nom,vehicule:me.vehicule,signature:me.signature}})}
 
@@ -429,9 +473,10 @@ function renderList(){
   $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}</div></button></div>`).join('')
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}</div></button></div>`).join('')
     :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.':'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
   $('swHint').hidden=!cs.length||ro();
+  if(isPatron()&&T){const r=caJour(cs,day.date);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
   $('fDeb').placeholder=autoDeb();$('fFin').placeholder=autoFin();
 }
 $('list').addEventListener('click',e=>{
@@ -476,41 +521,84 @@ $('fVeh').addEventListener('change',e=>{me.vehicule=e.target.value.trim();if(!ro
 $('fDeb').addEventListener('change',e=>{day.debut=e.target.value;pushFeuille()});
 $('fFin').addEventListener('change',e=>{day.fin=e.target.value;pushFeuille()});
 
+/* ---------- chiffre d'affaires (patron uniquement) ---------- */
+const TDEF={forfait:13,kmInclus:4,prixKm:'',majVille:15,villeDefaut:true,majPmr:30,pctNuit:0,pctWe:0,nuitDe:'20:00',nuitA:'08:00',partage2:0,partage3:0,partage4:0};
+let T=null;
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:n};
+const eur=v=>v==null?'':v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+function paques(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+function ferie(date){const [y,m,d]=date.split('-').map(Number);const dt=new Date(y,m-1,d);if(dt.getDay()===0)return true;
+  const f=['01-01','05-01','05-08','07-14','08-15','11-01','11-11','12-25'];if(f.includes(date.slice(5)))return true;
+  const p=paques(y);for(const off of[1,39,50]){const x=new Date(p.getFullYear(),p.getMonth(),p.getDate()+off);if(x.getMonth()===m-1&&x.getDate()===d)return true}return false}
+function nuit(hd){if(!T||!hd)return false;const a=T.nuitDe||'20:00',b=T.nuitA||'08:00';return a>b?(hd>=a||hd<b):(hd>=a&&hd<b)}
+function caCourse(c,date){
+  if(!T)return null;
+  if(c.type==='prive')return c.prix===''||c.prix==null?null:num(c.prix);
+  if(T.prixKm===''||T.prixKm==null)return null;
+  let m=num(T.forfait)+Math.max(0,num(c.km)-num(T.kmInclus))*num(T.prixKm)+(T.villeDefaut?num(T.majVille):0)+(c.pmr?num(T.majPmr):0);
+  const pct=Math.max(ferie(date)?num(T.pctWe):0,nuit(c.hd)?num(T.pctNuit):0);m*=1+pct/100;
+  const n=+c.nb||1,red=n>=4?num(T.partage4):n===3?num(T.partage3):n===2?num(T.partage2):0;m*=1-red/100;
+  return Math.round(m*100)/100}
+function caJour(list,date){let s=0,miss=0;for(const c of list){const v=caCourse(c,date);if(v==null)miss++;else s+=v}return{s:Math.round(s*100)/100,miss}}
+async function loadTarifs(){try{const{data,error}=await sb.from('tarifs').select('data').eq('id',1).maybeSingle();if(error)throw error;T=Object.assign({},TDEF,(data&&data.data)||{});fillTarifs();renderList()}catch(e){T=null;$('tStat').textContent='Tarifs indisponibles : la mise à jour de la base n’a pas encore été faite.'}}
+const TF=['forfait','kmInclus','prixKm','majVille','majPmr','pctNuit','pctWe','nuitDe','nuitA','partage2','partage3','partage4'];
+function fillTarifs(){if(!T)return;for(const k of TF)$('t_'+k).value=T[k]==null?'':String(T[k]).replace('.',',');$('t_villeDefaut').checked=!!T.villeDefaut;$('tStat').textContent=T.prixKm===''?'Renseignez au moins le tarif au km pour lancer le calcul.':'Tarifs enregistrés.'}
+$('tSave').addEventListener('click',async()=>{const d={};for(const k of TF){const v=$('t_'+k).value.trim();d[k]=/^(nuit)/.test(k)?v:(v===''?'':num(v))}d.villeDefaut=$('t_villeDefaut').checked;
+  $('tSave').disabled=true;try{const{error}=await sb.from('tarifs').update({data:d,updated_at:new Date().toISOString()}).eq('id',1);if(error)throw error;T=Object.assign({},TDEF,d);fillTarifs();renderList();loadBoss();toast('Tarifs enregistrés')}catch(e){$('tStat').textContent='Enregistrement impossible : '+(e.message||e)}$('tSave').disabled=false});
+
 /* ---------- patron ---------- */
 let team=[];
 async function loadBoss(){
   try{
     const date=day.date;
-    const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('user_id,km').eq('jour',date),sb.from('config').select('code').maybeSingle()]);
+    const[p,c,k]=await Promise.all([sb.from('profils').select('id,nom,role,vehicule,signature').order('nom'),sb.from('courses').select('*').eq('jour',date),sb.from('config').select('code').maybeSingle()]);
     if(p.error)throw p.error;
     team=p.data;if(k.data)$('bCode').textContent=k.data.code;
-    const agg={};for(const r of c.data||[]){const a=agg[r.user_id]||(agg[r.user_id]={n:0,km:0});a.n++;a.km+=parseFloat(String(r.km).replace(',','.'))||0}
-    $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0};return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
+    const agg={};for(const r of c.data||[]){const a=agg[r.user_id]||(agg[r.user_id]={n:0,km:0,l:[]});a.n++;a.km+=num(r.km);a.l.push(fromRow(r))}
+    let tot=0,miss=0;
+    $('bRows').innerHTML=team.map(t=>{const a=agg[t.id]||{n:0,km:0,l:[]};const ca=caJour(a.l,date);tot+=ca.s;miss+=ca.miss;return`<tr><td>${esc(t.nom||'Sans nom')}${t.id===me.id?' (moi)':''}</td><td class="num">${a.n}</td><td class="num">${a.km.toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(ca.s))+(ca.miss?' *':''):'–'}</td><td class="num"><button class="btn" data-u="${esc(t.id)}">Voir</button></td></tr>`}).join('');
+    $('bTot').textContent=T?'Total du jour : '+eur(Math.round(tot*100)/100)+(miss?' · * '+miss+' course(s) sans prix (privée sans montant ou tarif au km manquant)':''):'';
+    loadMois();
   }catch(e){$('bRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
 }
 $('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);showTab('Feuille')});
 $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 
 
+/* ---------- mois (patron) ---------- */
+async function fetchMois(){
+  const [Y,Mo]=day.date.split('-');const last=new Date(+Y,+Mo,0).getDate();
+  const from=Y+'-'+Mo+'-01',to=Y+'-'+Mo+'-'+pad2(last);
+  const[p,c,f]=await Promise.all([sb.from('profils').select('id,nom,vehicule,signature'),sb.from('courses').select('*').gte('jour',from).lte('jour',to).limit(10000),sb.from('feuilles').select('*').gte('jour',from).lte('jour',to).limit(5000)]);
+  if(p.error||c.error||f.error)throw(p.error||c.error||f.error);
+  const prof={};for(const x of p.data)prof[x.id]=x;
+  const days={};
+  for(const r of c.data){const k=r.user_id+'|'+r.jour;(days[k]=days[k]||{date:r.jour,debut:'',fin:'',courses:[],uid:r.user_id}).courses.push(fromRow(r))}
+  for(const r of f.data){const k=r.user_id+'|'+r.jour;if(days[k]){days[k].debut=r.debut||'';days[k].fin=r.fin||''}}
+  return{Y,Mo,prof,days,label:MOIS[+Mo-1]+' '+Y};
+}
+let moisRun=0;
+async function loadMois(){
+  const run=++moisRun;
+  try{const M=await fetchMois();if(run!==moisRun)return;
+    $('mTitle').textContent="Chiffre d'affaires de "+M.label;
+    const per={};let tot=0,miss=0;
+    for(const D of Object.values(M.days)){const a=per[D.uid]||(per[D.uid]={n:0,km:0,ca:0,miss:0});a.n+=D.courses.length;for(const c of D.courses)a.km+=num(c.km);const r=caJour(D.courses,D.date);a.ca+=r.s;a.miss+=r.miss;tot+=r.s;miss+=r.miss}
+    const ids=Object.keys(per).sort((x,y)=>String((M.prof[x]||{}).nom).localeCompare(String((M.prof[y]||{}).nom)));
+    $('mRows').innerHTML=ids.length?ids.map(id=>{const a=per[id];return`<tr><td>${esc((M.prof[id]||{}).nom||'Sans nom')}</td><td class="num">${a.n}</td><td class="num">${Math.round(a.km).toLocaleString('fr-FR')}</td><td class="num">${T?esc(eur(Math.round(a.ca*100)/100))+(a.miss?' *':''):'–'}</td></tr>`}).join(''):'<tr><td colspan="4">Aucune course ce mois-ci.</td></tr>';
+    $('mTot').textContent=T?'Total du mois : '+eur(Math.round(tot*100)/100)+(miss?' · * '+miss+' course(s) sans prix':''):'Renseignez les tarifs CPAM ci-dessous pour voir le chiffre d’affaires.';
+  }catch(e){if(run===moisRun)$('mRows').innerHTML='<tr><td colspan="4">Hors ligne</td></tr>'}
+}
+
 /* ---------- export du mois (patron) ---------- */
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const safe=s=>String(s||'Sans nom').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim()||'Sans nom';
 $('bExp').addEventListener('click',async()=>{
   if(!sb||!window.JSZip){$('expStat').textContent='Export indisponible pour le moment.';return}
-  const [Y,Mo]=day.date.split('-');const last=new Date(+Y,+Mo,0).getDate();
-  const from=Y+'-'+Mo+'-01',to=Y+'-'+Mo+'-'+pad2(last);
-  const label=MOIS[+Mo-1]+' '+Y;
+  const label=MOIS[+day.date.slice(5,7)-1]+' '+day.date.slice(0,4);
   $('bExp').disabled=true;$('expStat').textContent='Préparation des feuilles de '+label+'…';
   try{
-    const[p,c,f]=await Promise.all([
-      sb.from('profils').select('id,nom,vehicule,signature'),
-      sb.from('courses').select('*').gte('jour',from).lte('jour',to).limit(10000),
-      sb.from('feuilles').select('*').gte('jour',from).lte('jour',to).limit(5000)]);
-    if(p.error||c.error||f.error)throw(p.error||c.error||f.error);
-    const prof={};for(const x of p.data)prof[x.id]=x;
-    const days={};
-    for(const r of c.data){const k=r.user_id+'|'+r.jour;(days[k]=days[k]||{date:r.jour,debut:'',fin:'',courses:[],uid:r.user_id}).courses.push(fromRow(r))}
-    for(const r of f.data){const k=r.user_id+'|'+r.jour;if(days[k]){days[k].debut=r.debut||'';days[k].fin=r.fin||''}}
+    const M=await fetchMois();const{Y,Mo,prof,days}=M;
     const keys=Object.keys(days).sort();
     if(!keys.length){$('expStat').textContent='Aucune course enregistrée en '+label+'.';$('bExp').disabled=false;return}
     const zip=new JSZip();const root=zip.folder('Feuilles de route '+Y+'-'+Mo);
@@ -521,6 +609,11 @@ $('bExp').addEventListener('click',async()=>{
       per[nom]=(per[nom]||0)+1;n++;
       if(n%10===0){$('expStat').textContent='Préparation… '+n+'/'+keys.length+' feuilles';await new Promise(r=>setTimeout(r,0))}
     }
+    if(T){const L=['Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;PMR;Montant estimé (€)'];const totaux={};
+      for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date);totaux[nom]=(totaux[nom]||0)+(v||0);
+        L.push([nom,D.date,c.client,c.hd,c.ld,c.ha,c.la,c.km,c.type==='prive'?'Privée':'CPAM',c.nb||1,c.pmr?'Oui':'Non',v==null?'':String(v).replace('.',',')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(';'))}}
+      L.push('');L.push('"Total par chauffeur"');for(const[n,v] of Object.entries(totaux))L.push('"'+n+'";;;;;;;;;;;"'+String(Math.round(v*100)/100).replace('.',',')+'"');
+      root.file("Chiffre d'affaires "+Y+'-'+Mo+'.csv','\ufeff'+L.join('\r\n'))}
     const blob=await zip.generateAsync({type:'blob'});
     const name='Feuilles de route '+Y+'-'+Mo+'.zip';
     const file=new File([blob],name,{type:'application/zip'});
@@ -535,11 +628,18 @@ $('bExp').addEventListener('click',async()=>{
 
 /* ---------- éditeur ---------- */
 const F={client:'eCli',hd:'eHd',ld:'eLd',ha:'eHa',la:'eLa',km:'eKm',veh:'eVeh'};
+/* champs de facturation de la fiche */
+const segSet=(id,v)=>{for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.v===String(v))};
+const segGet=id=>{const b=$(id).querySelector('[aria-pressed=true]');return b?b.dataset.v:''};
+function setBill(c){const t=c.type||'cpam';segSet('eType',t);segSet('eNb',c.nb||1);segSet('ePmr',c.pmr?1:0);$('ePrix').value=c.prix||'';$('ed').classList.toggle('prive',t==='prive')}
+function getBill(){const t=segGet('eType')||'cpam';return{type:t,nb:+segGet('eNb')||1,pmr:segGet('ePmr')==='1',prix:$('ePrix').value.trim()}}
+for(const id of['eType','eNb','ePmr'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;segSet(id,b.dataset.v);touched=true;if(id==='eType')$('ed').classList.toggle('prive',b.dataset.v==='prive')});
 function openEd(c,existing){
   touched=false;$('scrim').hidden=false;$('dict').hidden=true;
   editing={c:Object.assign({id:newId()},c),existing};
   for(const k in F)$(F[k]).value=(editing.c[k]==null?'':editing.c[k]);
   if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
+  setBill(editing.c);
   $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
   $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
   updQueue();
@@ -550,7 +650,7 @@ $('scrim').addEventListener('click',()=>closeEd());
 function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':'';$('edT').textContent=editing?(editing.existing?'Modifier la course':'Vérifier la course'+(pending.length?' ('+pending.length+' à suivre)':'')):''}
 $('ed').addEventListener('submit',e=>{
   e.preventDefault();if(!editing||ro())return;
-  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;
+  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
   pushCourse(c);renderList();closeEd();toast('Course enregistrée');
@@ -661,7 +761,7 @@ async function aiParse(text){
 }
 let parseRun=0,touched=false;const savedRaw={};
 ['eCli','eHd','eLd','eHa','eLa','eKm','eVeh'].forEach(id=>$(id).addEventListener('input',()=>{touched=true}));
-function fillEd(c){for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing)Object.assign(editing.c,c)}
+function fillEd(c){for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing){const b=getBill();Object.assign(editing.c,c);if(c.type||c.nb>1||c.pmr)setBill(Object.assign(b,{type:c.type||b.type,nb:c.nb||b.nb,pmr:c.pmr||b.pmr,prix:c.prix||b.prix}))}}
 function parseNow(){
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
