@@ -105,6 +105,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <!-- ===== Onglet : Ma feuille ===== -->
 <section id="tabFeuille">
   <div class="sum"><div><b id="sN">0</b><span>courses</span></div><div><b id="sK">0</b><span>km</span></div><div><b id="sH">–</b><span>service</span></div></div>
+  <div class="card btw" id="btWarn" hidden><div id="btWarnT"></div><button class="btn" type="button" id="btWarnB">Exporter maintenant</button></div>
   <div class="card" id="sCA" hidden style="margin-bottom:12px;font-weight:600;color:var(--ok)"></div>
   <div class="svc">
     <div><label for="fDeb">Début de service</label><input type="time" id="fDeb"></div>
@@ -318,6 +319,11 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .ed.prive .cpamOnly,.ed:not(.prive) .priveOnly{display:none}
 .cr .eur{display:block;color:var(--ok);font-size:15px}
 .ed .btn.pri{flex:2 1 200px;min-height:56px;font-size:18px}
+.btRow{display:flex;gap:10px}.btRow .btn{flex:1}
+.btv{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
+.btvb{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;color:#fff}.btvb b{flex:1}.btvb .btn{min-height:40px;padding:6px 12px;font-size:15px}
+.btvi{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:8px}.btvi img{max-width:100%;height:auto;background:#fff}.btvi .sync{color:#fff}
+.btw{margin-bottom:12px;border-color:var(--rec);display:grid;gap:10px;font-weight:600}
 .toast{white-space:nowrap;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:60;background:var(--ok);color:#fff;font-weight:600;padding:12px 18px;border-radius:24px;box-shadow:var(--shadow);animation:up .2s ease-out}
 :root[data-theme=dark] .toast{color:#0d1220}
 </style>
@@ -336,9 +342,11 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
   <div class="c4 cpamOnly"><label>Patients dans la voiture</label><div class="seg2" id="eNb"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></div>
   <div class="c2 cpamOnly"><label>Fauteuil / PMR</label><div class="seg2" id="ePmr"><button type="button" data-v="0">Non</button><button type="button" data-v="1">Oui</button></div></div>
   <div class="c6 priveOnly"><label for="ePrix">Prix de la course (€)</label><input id="ePrix" inputmode="decimal" placeholder="ex. 35,50"></div>
+  <div class="c6"><label>Bon de transport (BT)</label><div class="btRow"><button type="button" class="btn" id="eBt">📷 Scanner le BT</button><button type="button" class="btn" id="eBtV" hidden>Voir</button></div><div class="sync" id="eBtS"></div><input type="file" id="eBtF" accept="image/*" capture="environment" hidden></div>
   <div class="row"><button class="btn pri" type="submit">Valider</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
 </form>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="btv" id="btv" hidden><div class="btvb"><b id="btvT">Bon de transport</b><a class="btn" id="btvD" download="BT.jpg">Enregistrer</a><button class="btn" type="button" id="btvX">Fermer</button></div><div class="btvi"><img id="btvI" alt="Bon de transport"><div class="sync" id="btvS"></div></div></div>
 </div>
 <script src="config.js"></script>
 <script src="supabase.min.js"></script>
@@ -393,7 +401,7 @@ async function start(session){
   view=me;$('auth').hidden=true;$('app').hidden=false;showMe();
   await loadDay(today());
   try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
-  if(me.role==='patron'){loadTarifs().then(loadBoss)}
+  if(me.role==='patron'){loadTarifs().then(loadBoss);btCheck()}
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
 }
@@ -411,7 +419,8 @@ async function flush(){
     const op=o[0];let r;
     try{
       if(op.t==='course'){r=await sb.from('courses').upsert(op.d);
-        if(r.error&&/type|nb_patients|pmr|prix|column/i.test(r.error.message||'')){const d=Object.assign({},op.d);delete d.type;delete d.nb_patients;delete d.pmr;delete d.prix;r=await sb.from('courses').upsert(d)}}
+        if(r.error&&/\bbt\b|column/i.test(r.error.message||'')){const d=Object.assign({},op.d);delete d.bt;r=await sb.from('courses').upsert(d)}
+        if(r.error&&/type|nb_patients|pmr|prix|column/i.test(r.error.message||'')){const d=Object.assign({},op.d);delete d.bt;delete d.type;delete d.nb_patients;delete d.pmr;delete d.prix;r=await sb.from('courses').upsert(d)}}
       else if(op.t==='del')r=await sb.from('courses').delete().eq('id',op.d.id);
       else if(op.t==='feuille')r=await sb.from('feuilles').upsert(op.d);
       else if(op.t==='profil')r=await sb.from('profils').update(op.d).eq('id',me.id);
@@ -419,8 +428,53 @@ async function flush(){
     }catch(e){break}
     o=ops().filter(x=>x!==op&&JSON.stringify(x)!==JSON.stringify(op));setOps(o);
   }
-  flushing=false;status();
+  flushing=false;status();flushBt();
 }
+/* ---------- bons de transport (photos) ---------- */
+const idb=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('fr-bt',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(m,f)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('b',m);const q=f(t.objectStore('b'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  return{get:k=>tx('readonly',x=>x.get(k)).catch(()=>null),set:(k,v)=>tx('readwrite',x=>x.put(v,k)),del:k=>tx('readwrite',x=>x.delete(k)).catch(()=>{})}})();
+const btQ=()=>LS.get(K('btq'))||[],setBtQ=q=>LS.set(K('btq'),q);
+function queueBt(op){setBtQ(btQ().filter(x=>x.path!==op.path).concat([op]));flushBt()}
+let btBusy=false;
+async function flushBt(){
+  if(btBusy||!sb||!me||!navigator.onLine)return;btBusy=true;
+  for(const op of btQ()){
+    try{let r;
+      if(op.t==='up'){const b=await idb.get(op.path);if(b)r=await sb.storage.from('bt').upload(op.path,b,{upsert:true,contentType:'image/jpeg'})}
+      else r=await sb.storage.from('bt').remove([op.path]);
+      if(r&&r.error)continue;
+      if(op.t==='up')await idb.del(op.path);
+      setBtQ(btQ().filter(x=>!(x.path===op.path&&x.t===op.t)));
+    }catch(e){}
+  }
+  btBusy=false;btStat();
+}
+async function compressBt(file){
+  let img;try{img=await createImageBitmap(file)}catch(e){img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+  const W=img.width,H=img.height,k=Math.min(1,1600/Math.max(W,H));const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);
+  const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);
+  try{const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){let g=.299*a[i]+.587*a[i+1]+.114*a[i+2];g=Math.max(0,Math.min(255,(g-128)*1.2+140));a[i]=a[i+1]=a[i+2]=g}x.putImageData(d,0,0)}catch(e){}
+  return await new Promise(r=>c.toBlob(r,'image/jpeg',.6));
+}
+const btPath=(uid,id)=>uid+'/'+id+'.jpg';
+let btvUrl='';
+async function showBt(path,title){
+  $('btv').hidden=false;$('btvT').textContent=title||'Bon de transport';$('btvI').removeAttribute('src');$('btvS').textContent='Chargement…';
+  if(btvUrl)URL.revokeObjectURL(btvUrl);btvUrl='';
+  let b=(editing&&editing.btBlob&&editing.c.bt===path)?editing.btBlob:await idb.get(path);
+  if(!b){try{const r=await sb.storage.from('bt').download(path);if(r.error)throw r.error;b=r.data}catch(e){$('btvS').textContent='BT introuvable : il a peut-être été supprimé (plus de 2 mois), ou n’est pas encore envoyé depuis le téléphone du chauffeur.';return}}
+  btvUrl=URL.createObjectURL(b);$('btvI').src=btvUrl;$('btvD').href=btvUrl;$('btvD').download=(title||'BT').replace(/[\\/:*?"<>|]/g,'')+'.jpg';$('btvS').textContent='';
+}
+$('btvX').addEventListener('click',()=>{$('btv').hidden=true});
+$('btvI').addEventListener('error',()=>{if($('btvI').getAttribute('src'))$('btvS').textContent='Photo illisible.'});
+function btStat(){if(!editing)return;const c=editing.c;$('eBtV').hidden=!c.bt;$('eBt').textContent=c.bt?'📷 Reprendre':'📷 Scanner le BT';
+  $('eBtS').textContent=editing.btBlob?'✓ BT pris ('+Math.round(editing.btBlob.size/1024)+' Ko), envoyé quand vous validez.':c.bt?(btQ().some(x=>x.path===c.bt&&x.t==='up')?'BT en attente d’envoi (pas de réseau).':'✓ BT enregistré.'):''}
+$('eBt').addEventListener('click',()=>$('eBtF').click());
+$('eBtF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!editing)return;
+  $('eBtS').textContent='Préparation de la photo…';
+  try{const b=await compressBt(f);if(!editing)return;editing.btBlob=b;editing.c.bt=btPath(me.id,editing.c.id);touched=true;btStat()}catch(err){$('eBtS').textContent='Photo illisible, réessayez.'}});
+$('eBtV').addEventListener('click',()=>{if(editing&&editing.c.bt)showBt(editing.c.bt,'BT '+(editing.c.client||''))});
 function status(){
   if(ro()){$('sync').textContent='Lecture seule';return}
   const n=ops().length;
@@ -451,9 +505,9 @@ async function loadDay(date){
     LS.set(cacheKey(date),day);renderAll();
   }catch(e){$('sync').textContent='Hors ligne : affichage de la copie du téléphone'}
 }
-const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh,type:r.type||'cpam',nb:r.nb_patients||1,pmr:!!r.pmr,prix:r.prix||''});
+const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh,type:r.type||'cpam',nb:r.nb_patients||1,pmr:!!r.pmr,prix:r.prix||'',bt:r.bt||''});
 function saveLocal(){LS.set(cacheKey(day.date),day)}
-function pushCourse(c){saveLocal();queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:me.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,type:c.type||'cpam',nb_patients:+c.nb||1,pmr:!!c.pmr,prix:c.prix||'',updated_at:new Date().toISOString()}})}
+function pushCourse(c){saveLocal();queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:me.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,type:c.type||'cpam',nb_patients:+c.nb||1,pmr:!!c.pmr,prix:c.prix||'',bt:c.bt||null,updated_at:new Date().toISOString()}})}
 function pushFeuille(){saveLocal();queue({t:'feuille',key:'f'+day.date,d:{user_id:me.id,jour:day.date,debut:day.debut,fin:day.fin,updated_at:new Date().toISOString()}})}
 function pushProfil(){LS.set(K('me'),me);queue({t:'profil',key:'p',d:{nom:me.nom,vehicule:me.vehicule,signature:me.signature}})}
 
@@ -488,14 +542,14 @@ function renderList(){
   $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}</div></button></div>`).join('')
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div></button></div>`).join('')
     :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.':'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
   $('swHint').hidden=!cs.length||ro();
   if(isPatron()&&T){const r=caJour(cs,day.date,view.id);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
   $('fDeb').placeholder=autoDeb();$('fFin').placeholder=autoFin();
 }
 $('list').addEventListener('click',e=>{
-  if(ro())return;
+  if(ro()){const b=e.target.closest('.cr');const c=b&&day.courses.find(x=>x.id===b.dataset.id);if(c&&c.bt)showBt(c.bt,'BT '+(c.client||'')+' '+day.date);else if(c)toast('Pas de BT pour cette course');return}
   const d=e.target.closest('[data-del]');if(d){delCourse(d.dataset.del);toast('Course supprimée');return}
   const b=e.target.closest('.cr');if(!b)return;
   if(swiped){swiped=false;return}
@@ -624,8 +678,8 @@ $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 
 
 /* ---------- mois (patron) ---------- */
-async function fetchMois(){
-  const [Y,Mo]=day.date.split('-');const last=new Date(+Y,+Mo,0).getDate();
+async function fetchMois(ym){
+  const [Y,Mo]=(ym||day.date).split('-');const last=new Date(+Y,+Mo,0).getDate();
   const from=Y+'-'+Mo+'-01',to=Y+'-'+Mo+'-'+pad2(last);
   const[p,c,f]=await Promise.all([sb.from('profils').select('*'),sb.from('courses').select('*').gte('jour',from).lte('jour',to).limit(10000),sb.from('feuilles').select('*').gte('jour',from).lte('jour',to).limit(5000)]);
   if(p.error||c.error||f.error)throw(p.error||c.error||f.error);
@@ -638,12 +692,13 @@ async function fetchMois(){
 /* ---------- export du mois (patron) ---------- */
 const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const safe=s=>String(s||'Sans nom').replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim()||'Sans nom';
-$('bExp').addEventListener('click',async()=>{
+$('bExp').addEventListener('click',()=>exportMois(day.date.slice(0,7)));
+async function exportMois(ym){
   if(!sb||!window.JSZip){$('expStat').textContent='Export indisponible pour le moment.';return}
-  const label=MOIS[+day.date.slice(5,7)-1]+' '+day.date.slice(0,4);
+  const label=MOIS[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
   $('bExp').disabled=true;$('expStat').textContent='Préparation des feuilles de '+label+'…';
   try{
-    const M=await fetchMois();const{Y,Mo,prof,days}=M;
+    const M=await fetchMois(ym);const{Y,Mo,prof,days}=M;
     const keys=Object.keys(days).sort();
     if(!keys.length){$('expStat').textContent='Aucune course enregistrée en '+label+'.';$('bExp').disabled=false;return}
     const zip=new JSZip();const root=zip.folder('Feuilles de route '+Y+'-'+Mo);
@@ -655,6 +710,12 @@ $('bExp').addEventListener('click',async()=>{
       per[nom]=(per[nom]||0)+1;n++;
       if(n%10===0){$('expStat').textContent='Préparation… '+n+'/'+keys.length+' feuilles';await new Promise(r=>setTimeout(r,0))}
     }
+    const bts=[];for(const k of keys){const D=days[k];for(const c of D.courses)if(c.bt)bts.push({D,c})}
+    let nb=0,nbKo=0;
+    for(const {D,c} of bts){const nom=safe((prof[D.uid]||{}).nom);
+      try{const r=await sb.storage.from('bt').download(c.bt);if(r.error)throw r.error;
+        dir(D.uid).folder(nom).folder('BT').file(D.date+' '+(c.hd||'').replace(':','h')+' '+safe(c.client||'client')+' '+c.id.slice(0,4)+'.jpg',await r.data.arrayBuffer());nb++}catch(e){nbKo++}
+      if((nb+nbKo)%5===0)$('expStat').textContent='Ajout des BT… '+(nb+nbKo)+'/'+bts.length}
     if(T){const L=[(multi?'Société;':'')+'Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;PMR;Montant estimé (€)'];const totaux={};
       for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date,D.uid);const sn=socNom((prof[D.uid]||{}).societe),tk=multi?sn+' · '+nom:nom;totaux[tk]=(totaux[tk]||0)+(v||0);if(multi)totaux['Total '+sn]=(totaux['Total '+sn]||0)+(v||0);
         L.push([...(multi?[sn]:[]),nom,D.date,c.client,c.hd,c.ld,c.ha,c.la,c.km,c.type==='prive'?'Privée':'CPAM',c.nb||1,c.pmr?'Oui':'Non',v==null?'':String(v).replace('.',',')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(';'))}}
@@ -667,10 +728,32 @@ $('bExp').addEventListener('click',async()=>{
     let shared=false;
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});shared=true}}catch(e){if(e.name==='AbortError')shared=true}
     if(!shared){const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
-    $('expStat').textContent='✓ '+n+' feuilles de '+label+' exportées ('+resume+'). Fichier : '+name;
+    $('expStat').textContent='✓ '+n+' feuilles de '+label+' exportées ('+resume+')'+(bts.length?', '+nb+' BT'+(nbKo?' ('+nbKo+' introuvables)':''):'')+'. Fichier : '+name;
+    LS.set('fr:btexp:'+ym,1);btCheck();
   }catch(e){$('expStat').textContent='Export impossible : '+(e.message||e)}
   $('bExp').disabled=false;
-});
+}
+/* ---------- BT : suppression automatique après 2 mois (patrons) ---------- */
+function btLimites(){const n=new Date();return{cut:ymd(new Date(n.getFullYear(),n.getMonth()-2,1)),next:ymd(new Date(n.getFullYear(),n.getMonth()-1,1)),le:new Date(n.getFullYear(),n.getMonth()+1,1),jour:n.getDate()}}
+let btChecked=false;
+async function btCheck(){
+  if(!sb||!me||me.role!=='patron')return;const L=btLimites();
+  try{
+    if(!btChecked){btChecked=true;
+      const old=await sb.from('courses').select('id,bt').not('bt','is',null).lt('jour',L.cut).limit(1000);
+      if(!old.error&&old.data.length){const paths=old.data.map(x=>x.bt);let ok=true;
+        for(let i=0;i<paths.length;i+=100){const r=await sb.storage.from('bt').remove(paths.slice(i,i+100));if(r.error)ok=false}
+        if(ok)await sb.rpc('bt_efface',{avant:L.cut})}}
+    const ym=L.cut.slice(0,7);
+    if(L.jour<20||LS.get('fr:btexp:'+ym)){$('btWarn').hidden=true;return}
+    const r=await sb.from('courses').select('id',{count:'exact',head:true}).not('bt','is',null).gte('jour',L.cut).lt('jour',L.next);
+    const n=r.count||0;if(r.error||!n){$('btWarn').hidden=true;return}
+    const mo=MOIS[+ym.slice(5,7)-1],de=/^[aeiouy]/.test(mo)?'d’':'de ';
+    $('btWarnT').textContent='⚠️ '+(n>1?n+' BT ':'1 BT ')+de+mo+(n>1?' seront supprimés':' sera supprimé')+' automatiquement le 1er '+MOIS[L.le.getMonth()]+'. Pensez à '+(n>1?'les':'l’')+(n>1?' ':'')+'exporter avant.';
+    $('btWarnB').textContent='Exporter '+MOIS[+ym.slice(5,7)-1]+' (feuilles + BT)';$('btWarnB').dataset.ym=ym;$('btWarn').hidden=false;
+  }catch(e){}
+}
+$('btWarnB').addEventListener('click',()=>{showTab('Equipe');exportMois($('btWarnB').dataset.ym)});
 
 /* ---------- éditeur ---------- */
 const F={client:'eCli',hd:'eHd',ld:'eLd',ha:'eHa',la:'eLa',km:'eKm',veh:'eVeh'};
@@ -685,7 +768,7 @@ function openEd(c,existing){
   editing={c:Object.assign({id:newId()},c),existing};
   for(const k in F)$(F[k]).value=(editing.c[k]==null?'':editing.c[k]);
   if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
-  setBill(editing.c);
+  setBill(editing.c);btStat();
   $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
   $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
   updQueue();
@@ -699,7 +782,9 @@ $('ed').addEventListener('submit',e=>{
   const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
-  pushCourse(c);renderList();closeEd();toast('Course enregistrée');
+  const blob=editing.btBlob;
+  if(blob){idb.set(c.bt,blob).then(()=>queueBt({t:'up',path:c.bt})).catch(()=>{$('sync').textContent='Photo du BT non enregistrée : reprenez-la.'})}
+  pushCourse(c);renderList();closeEd();toast(blob?'Course et BT enregistrés':'Course enregistrée');
 });
 $('eCancel').addEventListener('click',closeEd);
 let delArm=0;
@@ -707,7 +792,7 @@ $('eDel').addEventListener('click',()=>{
   if(Date.now()-delArm>3000){delArm=Date.now();$('eDel').textContent='Confirmer la suppression';return}
   delCourse(editing.c.id);closeEd();toast('Course supprimée');
 });
-function delCourse(id){day.courses=day.courses.filter(x=>x.id!==id);setOps(ops().filter(x=>x.key!=='c'+id));saveLocal();queue({t:'del',key:'d'+id,d:{id}});renderList()}
+function delCourse(id){const old=day.courses.find(x=>x.id===id);if(old&&old.bt&&old.bt.startsWith(me.id+'/')){idb.del(old.bt);setBtQ(btQ().filter(x=>x.path!==old.bt));queueBt({t:'rm',path:old.bt})}day.courses=day.courses.filter(x=>x.id!==id);setOps(ops().filter(x=>x.key!=='c'+id));saveLocal();queue({t:'del',key:'d'+id,d:{id}});renderList()}
 $('bManual').addEventListener('click',()=>openEd({},false));
 $('bWrite').addEventListener('click',()=>{const d=$('dict');d.hidden=!d.hidden;if(!d.hidden)setTimeout(()=>$('tx').focus(),50)});
 $('dClose').addEventListener('click',()=>{if(listening){try{rec.stop()}catch(e){}}$('dict').hidden=true});
