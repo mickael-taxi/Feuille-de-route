@@ -323,6 +323,13 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .btv{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
 .btvb{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;color:#fff}.btvb b{flex:1}.btvb .btn{min-height:40px;padding:6px 12px;font-size:15px}
 .btvi{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:8px}.btvi img{max-width:100%;height:auto;background:#fff}.btvi .sync{color:#fff}
+.scn{position:fixed;inset:0;z-index:72;background:#111;display:flex;flex-direction:column;color:#fff}
+.scnT{padding:calc(env(safe-area-inset-top) + 12px) 16px 8px;font-weight:700;font-size:18px;text-align:center}.scnT small{display:block;font-weight:400;font-size:14px;opacity:.75}
+.scnA{flex:1;position:relative;touch-action:none;overflow:hidden}
+.scnA canvas,.scnA svg{position:absolute;left:0;top:0}
+.scnA polygon{fill:rgba(37,99,235,.18);stroke:#3b82f6;stroke-width:3}
+.scnA i{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:3px solid #fff;background:rgba(59,130,246,.55);box-shadow:0 0 0 2px #3b82f6}
+.scnB{display:flex;gap:10px;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px)}.scnB .btn{flex:1;min-height:56px}.scnB .pri{flex:2}
 .btw{margin-bottom:12px;border-color:var(--rec);display:grid;gap:10px;font-weight:600}
 .toast{white-space:nowrap;position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:60;background:var(--ok);color:#fff;font-weight:600;padding:12px 18px;border-radius:24px;box-shadow:var(--shadow);animation:up .2s ease-out}
 :root[data-theme=dark] .toast{color:#0d1220}
@@ -346,7 +353,8 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
   <div class="row"><button class="btn pri" type="submit">Valider</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
 </form>
 <div class="toast" id="toast" role="status" hidden></div>
-<div class="btv" id="btv" hidden><div class="btvb"><b id="btvT">Bon de transport</b><a class="btn" id="btvD" download="BT.jpg">Enregistrer</a><button class="btn" type="button" id="btvX">Fermer</button></div><div class="btvi"><img id="btvI" alt="Bon de transport"><div class="sync" id="btvS"></div></div></div>
+<div class="scn" id="scn" hidden><div class="scnT">Vérifiez le cadrage du BT<small>Glissez les coins si besoin</small></div><div class="scnA" id="scnA"><canvas id="scnC"></canvas><svg id="scnS"><polygon id="scnP"/></svg><i data-k="0"></i><i data-k="1"></i><i data-k="2"></i><i data-k="3"></i></div><div class="scnB"><button class="btn" type="button" id="scnR">Reprendre</button><button class="btn pri" type="button" id="scnOk">✓ Valider le scan</button></div></div>
+<div class="btv" id="btv" hidden><div class="btvb"><b id="btvT">Bon de transport</b><a class="btn" id="btvD" download="BT.pdf">Enregistrer (PDF)</a><button class="btn" type="button" id="btvX">Fermer</button></div><div class="btvi"><img id="btvI" alt="Bon de transport"><div class="sync" id="btvS"></div></div></div>
 </div>
 <script src="config.js"></script>
 <script src="supabase.min.js"></script>
@@ -464,7 +472,8 @@ async function showBt(path,title){
   if(btvUrl)URL.revokeObjectURL(btvUrl);btvUrl='';
   let b=(editing&&editing.btBlob&&editing.c.bt===path)?editing.btBlob:await idb.get(path);
   if(!b){try{const r=await sb.storage.from('bt').download(path);if(r.error)throw r.error;b=r.data}catch(e){$('btvS').textContent='BT introuvable : il a peut-être été supprimé (plus de 2 mois), ou n’est pas encore envoyé depuis le téléphone du chauffeur.';return}}
-  btvUrl=URL.createObjectURL(b);$('btvI').src=btvUrl;$('btvD').href=btvUrl;$('btvD').download=(title||'BT').replace(/[\\/:*?"<>|]/g,'')+'.jpg';$('btvS').textContent='';
+  btvUrl=URL.createObjectURL(b);$('btvI').src=btvUrl;$('btvS').textContent='';$('btvD').removeAttribute('href');
+  try{const pu=URL.createObjectURL(await btPdf(b));$('btvD').href=pu;$('btvD').download=(title||'BT').replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf'}catch(e){$('btvD').href=btvUrl;$('btvD').download='BT.jpg'}
 }
 $('btvX').addEventListener('click',()=>{$('btv').hidden=true});
 $('btvI').addEventListener('error',()=>{if($('btvI').getAttribute('src'))$('btvS').textContent='Photo illisible.'});
@@ -472,8 +481,79 @@ function btStat(){if(!editing)return;const c=editing.c;$('eBtV').hidden=!c.bt;$(
   $('eBtS').textContent=editing.btBlob?'✓ BT pris ('+Math.round(editing.btBlob.size/1024)+' Ko), envoyé quand vous validez.':c.bt?(btQ().some(x=>x.path===c.bt&&x.t==='up')?'BT en attente d’envoi (pas de réseau).':'✓ BT enregistré.'):''}
 $('eBt').addEventListener('click',()=>$('eBtF').click());
 $('eBtF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!editing)return;
-  $('eBtS').textContent='Préparation de la photo…';
-  try{const b=await compressBt(f);if(!editing)return;editing.btBlob=b;editing.c.bt=btPath(me.id,editing.c.id);touched=true;btStat()}catch(err){$('eBtS').textContent='Photo illisible, réessayez.'}});
+  $('eBtS').textContent='Préparation du scan…';
+  try{await openScan(f)}catch(err){try{const b=await compressBt(f);setBtBlob(b)}catch(e2){$('eBtS').textContent='Photo illisible, réessayez.'}}});
+function setBtBlob(b){if(!editing)return;editing.btBlob=b;editing.c.bt=btPath(me.id,editing.c.id);touched=true;btStat()}
+/* ----- mode scan : détection de la feuille, redressement, effet scan ----- */
+async function loadSrc(file){let img;try{img=await createImageBitmap(file)}catch(e){img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+  const W=img.width,H=img.height,k=Math.min(1,2400/Math.max(W,H));const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+function grayOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,g=new Float32Array(c.width*c.height);for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=.299*d[i]+.587*d[i+1]+.114*d[i+2];return g}
+function detectQuad(src){
+  const W=src.width,H=src.height,k=Math.min(1,360/Math.max(W,H)),w=Math.max(8,Math.round(W*k)),h=Math.max(8,Math.round(H*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);const g=grayOf(c);
+  const hist=new Array(256).fill(0);for(const v of g)hist[v|0]++;let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+  let sB=0,wB=0,best=0,th=128;for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=g.length-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=i}}
+  const lab=new Int32Array(w*h).fill(-1);let bestN=0,bestL=-1,id=0;const st=[];
+  for(let p=0;p<w*h;p++){if(lab[p]!==-1||g[p]<=th)continue;let n=0;st.push(p);lab[p]=id;
+    while(st.length){const q=st.pop();n++;const x=q%w,y=(q-x)/w;
+      if(x>0&&lab[q-1]===-1&&g[q-1]>th){lab[q-1]=id;st.push(q-1)}if(x<w-1&&lab[q+1]===-1&&g[q+1]>th){lab[q+1]=id;st.push(q+1)}
+      if(y>0&&lab[q-w]===-1&&g[q-w]>th){lab[q-w]=id;st.push(q-w)}if(y<h-1&&lab[q+w]===-1&&g[q+w]>th){lab[q+w]=id;st.push(q+w)}}
+    if(n>bestN){bestN=n;bestL=id}id++}
+  const def=[[.04*W,.04*H],[.96*W,.04*H],[.96*W,.96*H],[.04*W,.96*H]];
+  if(bestL<0||bestN<.12*w*h)return def;
+  let tl=[0,0,1e9],tr=[0,0,-1e9],br=[0,0,-1e9],bl=[0,0,1e9];
+  for(let p=0;p<w*h;p++){if(lab[p]!==bestL)continue;const x=p%w,y=(p-x)/w;
+    if(x+y<tl[2])tl=[x,y,x+y];if(x+y>br[2])br=[x,y,x+y];if(x-y>tr[2])tr=[x,y,x-y];if(x-y<bl[2])bl=[x,y,x-y]}
+  const q=[tl,tr,br,bl].map(([x,y])=>[(x+.5)/k,(y+.5)/k]);
+  let a=0;for(let i=0;i<4;i++){const[x1,y1]=q[i],[x2,y2]=q[(i+1)%4];a+=x1*y2-x2*y1}a=Math.abs(a)/2;
+  return a<.12*W*H?def:q}
+function homog(from,to){/* résout H tel que to = H(from) */
+  const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=from[i],[u,v]=to[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
+  for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;[A[c],A[m]]=[A[m],A[c]];[b[c],b[m]]=[b[m],b[c]];
+    for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+  return b.map((v,i)=>v/A[i][i]).concat([1])}
+function warpScan(src,q){
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let ow=Math.max(d(q[0],q[1]),d(q[3],q[2])),oh=Math.max(d(q[0],q[3]),d(q[1],q[2]));
+  const k=1300/Math.max(ow,oh);ow=Math.round(ow*k);oh=Math.round(oh*k);
+  const Hm=homog([[0,0],[ow,0],[ow,oh],[0,oh]],q),W=src.width,H=src.height,g=grayOf(src),o=new Float32Array(ow*oh);
+  for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const z=Hm[6]*x+Hm[7]*y+1;let u=(Hm[0]*x+Hm[1]*y+Hm[2])/z,v=(Hm[3]*x+Hm[4]*y+Hm[5])/z;
+    u=Math.min(W-1.001,Math.max(0,u));v=Math.min(H-1.001,Math.max(0,v));const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i=y0*W+x0;
+    o[y*ow+x]=(g[i]*(1-fx)+g[i+1]*fx)*(1-fy)+(g[i+W]*(1-fx)+g[i+W+1]*fx)*fy}
+  /* effet scan : fond estimé localement (ombres), papier blanc, texte noir */
+  const B=24,bw=Math.ceil(ow/B),bh=Math.ceil(oh/B),bg=new Float32Array(bw*bh);
+  for(let by=0;by<bh;by++)for(let bx=0;bx<bw;bx++){const vals=[];for(let y=by*B;y<Math.min(oh,by*B+B);y+=3)for(let x=bx*B;x<Math.min(ow,bx*B+B);x+=3)vals.push(o[y*ow+x]);vals.sort((a,b)=>a-b);bg[by*bw+bx]=vals[Math.floor(vals.length*.9)]||255}
+  const bg2=new Float32Array(bw*bh);for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){let m=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const yy=Math.min(bh-1,Math.max(0,y+dy)),xx=Math.min(bw-1,Math.max(0,x+dx));m=Math.max(m,bg[yy*bw+xx])}bg2[y*bw+x]=m}
+  const c=document.createElement('canvas');c.width=ow;c.height=oh;const cx=c.getContext('2d'),id=cx.createImageData(ow,oh),a=id.data;
+  for(let y=0;y<oh;y++){const gy=Math.min(bh-1.001,Math.max(0,y/B-.5)),y0=gy|0,fy=gy-y0;
+    for(let x=0;x<ow;x++){const gx=Math.min(bw-1.001,Math.max(0,x/B-.5)),x0=gx|0,fx=gx-x0,j=y0*bw+x0;
+      const b=(bg2[j]*(1-fx)+bg2[j+1]*fx)*(1-fy)+(bg2[j+bw]*(1-fx)+bg2[j+bw+1]*fx)*fy;
+      let v=Math.min(1,o[y*ow+x]/Math.max(40,b));v=v>.9?255:Math.pow(v/.9,2.4)*255;const p=(y*ow+x)*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}}
+  cx.putImageData(id,0,0);return new Promise(r=>c.toBlob(r,'image/jpeg',.38))}
+let scan=null;
+async function openScan(file){
+  const src=await loadSrc(file);const q=detectQuad(src);scan={src,q};$('scn').hidden=false;$('eBtS').textContent='';
+  await new Promise(r=>requestAnimationFrame(r));drawScan()}
+function drawScan(){if(!scan)return;const A=$('scnA'),aw=A.clientWidth,ah=A.clientHeight,{src}=scan,k=Math.min((aw-40)/src.width,(ah-40)/src.height),dw=src.width*k,dh=src.height*k,ox=(aw-dw)/2,oy=(ah-dh)/2;
+  scan.k=k;scan.ox=ox;scan.oy=oy;const c=$('scnC');c.width=Math.round(dw);c.height=Math.round(dh);c.style.left=ox+'px';c.style.top=oy+'px';c.style.width=dw+'px';c.style.height=dh+'px';c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+  const sv=$('scnS');sv.setAttribute('width',aw);sv.setAttribute('height',ah);placeScan()}
+function placeScan(){const{q,k,ox,oy}=scan;const pts=q.map(([x,y])=>[ox+x*k,oy+y*k]);$('scnP').setAttribute('points',pts.map(p=>p.join(',')).join(' '));
+  for(const el of $('scnA').querySelectorAll('i')){const p=pts[+el.dataset.k];el.style.left=p[0]+'px';el.style.top=p[1]+'px'}}
+let drag=null;
+$('scnA').addEventListener('pointerdown',e=>{if(!scan)return;const r=$('scnA').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=-1,bd=60;
+  scan.q.forEach(([qx,qy],i)=>{const dd=Math.hypot(scan.ox+qx*scan.k-x,scan.oy+qy*scan.k-y);if(dd<bd){bd=dd;best=i}});if(best<0)return;drag=best;$('scnA').setPointerCapture(e.pointerId);e.preventDefault()});
+$('scnA').addEventListener('pointermove',e=>{if(drag==null)return;const r=$('scnA').getBoundingClientRect(),{src,k,ox,oy}=scan;
+  scan.q[drag]=[Math.min(src.width,Math.max(0,(e.clientX-r.left-ox)/k)),Math.min(src.height,Math.max(0,(e.clientY-r.top-oy)/k))];placeScan()});
+for(const t of['pointerup','pointercancel'])$('scnA').addEventListener(t,()=>{drag=null});
+window.addEventListener('resize',()=>{if(scan&&!$('scn').hidden)drawScan()});
+$('scnR').addEventListener('click',()=>{scan=null;$('scn').hidden=true;$('eBtF').click()});
+$('scnOk').addEventListener('click',async()=>{if(!scan)return;$('scnOk').disabled=true;$('scnOk').textContent='Scan en cours…';
+  try{const b=await warpScan(scan.src,scan.q);setBtBlob(b)}catch(e){$('eBtS').textContent='Scan impossible, réessayez.'}
+  scan=null;$('scn').hidden=true;$('scnOk').disabled=false;$('scnOk').textContent='✓ Valider le scan'});
+/* BT en PDF (A4) */
+async function btPdf(blob){const url=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(blob)});
+  const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
+  const land=im.width>im.height,doc=new jspdf.jsPDF({orientation:land?'landscape':'portrait',unit:'mm',format:'a4'}),PW=land?297:210,PH=land?210:297,m=6;
+  const k=Math.min((PW-2*m)/im.width,(PH-2*m)/im.height),w=im.width*k,h=im.height*k;doc.addImage(url,'JPEG',(PW-w)/2,(PH-h)/2,w,h);return doc.output('blob')}
 $('eBtV').addEventListener('click',()=>{if(editing&&editing.c.bt)showBt(editing.c.bt,'BT '+(editing.c.client||''))});
 function status(){
   if(ro()){$('sync').textContent='Lecture seule';return}
@@ -714,7 +794,7 @@ async function exportMois(ym){
     let nb=0,nbKo=0;
     for(const {D,c} of bts){const nom=safe((prof[D.uid]||{}).nom);
       try{const r=await sb.storage.from('bt').download(c.bt);if(r.error)throw r.error;
-        dir(D.uid).folder(nom).folder('BT').file(D.date+' '+(c.hd||'').replace(':','h')+' '+safe(c.client||'client')+' '+c.id.slice(0,4)+'.jpg',await r.data.arrayBuffer());nb++}catch(e){nbKo++}
+        dir(D.uid).folder(nom).folder('BT').file(D.date+' '+(c.hd||'').replace(':','h')+' '+safe(c.client||'client')+' '+c.id.slice(0,4)+'.pdf',await (await btPdf(r.data)).arrayBuffer());nb++}catch(e){nbKo++}
       if((nb+nbKo)%5===0)$('expStat').textContent='Ajout des BT… '+(nb+nbKo)+'/'+bts.length}
     if(T){const L=[(multi?'Société;':'')+'Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;PMR;Montant estimé (€)'];const totaux={};
       for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date,D.uid);const sn=socNom((prof[D.uid]||{}).societe),tk=multi?sn+' · '+nom:nom;totaux[tk]=(totaux[tk]||0)+(v||0);if(multi)totaux['Total '+sn]=(totaux['Total '+sn]||0)+(v||0);
