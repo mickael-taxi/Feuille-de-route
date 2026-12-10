@@ -537,13 +537,27 @@ function ferie(date){const [y,m,d]=date.split('-').map(Number);
 function weekend(date,hd){if(ferie(date))return true;const [y,m,d]=date.split('-').map(Number);const w=new Date(y,m-1,d).getDay();const t=hd||'12:00';
   return (w===6&&t>='12:00')||w===0||(w===1&&t<'08:00')}
 function nuit(hd){if(!T||!hd)return false;const a=T.nuitDe||'20:00',b=T.nuitA||'08:00';return a>b?(hd>=a||hd<b):(hd>=a&&hd<b)}
+/* majoration : appliquée si la course passe PLUS de la moitié de son temps en horaire majoré */
+const hm2m=t=>{const p=String(t||'').split(':');return p.length<2?null:(+p[0])*60+(+p[1])};
+const m2hm=x=>pad2(Math.floor(x/60)%24)+':'+pad2(x%60);
+function nextDate(date,n){const [y,m,d]=date.split('-').map(Number);const dt=new Date(y,m-1,d+n);return dt.getFullYear()+'-'+pad2(dt.getMonth()+1)+'-'+pad2(dt.getDate())}
+function pctAt(date,t){return Math.max(weekend(date,t)?num(T.pctWe):0,nuit(t)?num(T.pctNuit):0)}
+function pctMaj(c,date){
+  const a=hm2m(c.hd);if(a==null)return 0;
+  let b=hm2m(c.ha);if(b==null||b===a)return pctAt(date,c.hd);
+  if(b<a)b+=1440;
+  const tot=b-a,cnt={};
+  for(let x=a;x<b;x++){const p=pctAt(x>=1440?nextDate(date,1):date,m2hm(x));cnt[p]=(cnt[p]||0)+1}
+  let best=0;for(const p in cnt)if(+p>0&&cnt[p]*2>tot&&+p>best)best=+p;
+  if(!best){let maj=0;for(const p in cnt)if(+p>0)maj+=cnt[p];if(maj*2>tot){best=Math.max(...Object.keys(cnt).map(Number))}}
+  return best}
 function caCourse(c,date,uid){
   if(!T)return null;
   if(c.type==='prive')return c.prix===''||c.prix==null?null:num(c.prix);
   if(T.prixKm===''||T.prixKm==null)return null;
   const pk=(uid&&(T.paris||[]).includes(uid))?num(T.prixKmParis):num(T.prixKm);
   let m=num(T.forfait)+Math.max(0,num(c.km)-num(T.kmInclus))*pk+(T.villeDefaut?num(T.majVille):0)+(c.pmr?num(T.majPmr):0);
-  const pct=Math.max(weekend(date,c.hd)?num(T.pctWe):0,nuit(c.hd)?num(T.pctNuit):0);m*=1+pct/100;
+  m*=1+pctMaj(c,date)/100;
   const n=+c.nb||1,red=n>=4?num(T.partage4):n===3?num(T.partage3):n===2?num(T.partage2):0;m*=1-red/100;
   return Math.round(m*100)/100}
 function caJour(list,date,uid){let s=0,miss=0;for(const c of list){const v=caCourse(c,date,uid);if(v==null)miss++;else s+=v}return{s:Math.round(s*100)/100,miss}}
