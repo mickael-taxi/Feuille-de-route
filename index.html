@@ -486,27 +486,50 @@ $('eBtF').addEventListener('change',async e=>{const f=e.target.files&&e.target.f
 function setBtBlob(b){if(!editing)return;editing.btBlob=b;editing.c.bt=btPath(me.id,editing.c.id);touched=true;btStat()}
 /* ----- mode scan : détection de la feuille, redressement, effet scan ----- */
 async function loadSrc(file){let img;try{img=await createImageBitmap(file)}catch(e){img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
-  const W=img.width,H=img.height,k=Math.min(1,2400/Math.max(W,H));const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+  const W=img.width,H=img.height,k=Math.min(1,3200/Math.max(W,H));const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
 function grayOf(c){const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,g=new Float32Array(c.width*c.height);for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=.299*d[i]+.587*d[i+1]+.114*d[i+2];return g}
 function detectQuad(src){
-  const W=src.width,H=src.height,k=Math.min(1,360/Math.max(W,H)),w=Math.max(8,Math.round(W*k)),h=Math.max(8,Math.round(H*k));
-  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);const g=grayOf(c);
-  const hist=new Array(256).fill(0);for(const v of g)hist[v|0]++;let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
-  let sB=0,wB=0,best=0,th=128;for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=g.length-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=i}}
-  const lab=new Int32Array(w*h).fill(-1);let bestN=0,bestL=-1,id=0;const st=[];
-  for(let p=0;p<w*h;p++){if(lab[p]!==-1||g[p]<=th)continue;let n=0;st.push(p);lab[p]=id;
-    while(st.length){const q=st.pop();n++;const x=q%w,y=(q-x)/w;
-      if(x>0&&lab[q-1]===-1&&g[q-1]>th){lab[q-1]=id;st.push(q-1)}if(x<w-1&&lab[q+1]===-1&&g[q+1]>th){lab[q+1]=id;st.push(q+1)}
-      if(y>0&&lab[q-w]===-1&&g[q-w]>th){lab[q-w]=id;st.push(q-w)}if(y<h-1&&lab[q+w]===-1&&g[q+w]>th){lab[q+w]=id;st.push(q+w)}}
+  const W=src.width,H=src.height,k=Math.min(1,420/Math.max(W,H)),w=Math.max(8,Math.round(W*k)),h=Math.max(8,Math.round(H*k)),N=w*h;
+  const def=[[.03*W,.03*H],[.97*W,.03*H],[.97*W,.97*H],[.03*W,.97*H]];
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
+  /* 3 indices par pixel : teinte chaude (r-b), (g-b), luminosité */
+  const F=[new Float32Array(N),new Float32Array(N),new Float32Array(N)];
+  for(let p=0,i=0;p<N;p++,i+=4){const r=d[i],g=d[i+1],b=d[i+2],m=(r+g+b)/3+1;F[0][p]=(r-b)/m*100;F[1][p]=(g-b)/m*100;F[2][p]=m/2.55}
+  const med=a=>{a.sort((u,v)=>u-v);return a[a.length>>1]||0};
+  const bwid=Math.max(2,Math.round(Math.min(w,h)*.04)),fb=[],fc=[];
+  for(let f=0;f<3;f++){const B=[],C=[];for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const p=y*w+xx;
+      if(y<bwid||y>=h-bwid||xx<bwid||xx>=w-bwid)B.push(F[f][p]);else if(y>h*.35&&y<h*.65&&xx>w*.35&&xx<w*.65)C.push(F[f][p])}
+    fb.push(med(B));fc.push(med(C))}
+  const wt=[1,1,.35],df=fb.map((v,f)=>(fc[f]-v)*wt[f]),mid=fb.map((v,f)=>(v+fc[f])/2);
+  if(Math.hypot(df[0],df[1],df[2])<2)return def;
+  let m=new Uint8Array(N);for(let p=0;p<N;p++){let v=0;for(let f=0;f<3;f++)v+=(F[f][p]-mid[f])*df[f];m[p]=v>0?1:0}
+  const morph=(a,ero)=>{const o=new Uint8Array(N);for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){let r=ero?1:0;
+      for(let dy=-1;dy<=1&&(ero?r:!r);dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,x2=xx+dx;const v=(yy<0||yy>=h||x2<0||x2>=w)?(ero?1:0):a[yy*w+x2];if(ero&&!v){r=0;break}if(!ero&&v){r=1;break}}
+      o[y*w+xx]=r}return o};
+  for(let i=0;i<2;i++)m=morph(m,true);for(let i=0;i<2;i++)m=morph(m,false);
+  for(let i=0;i<4;i++)m=morph(m,false);for(let i=0;i<4;i++)m=morph(m,true);
+  /* plus grande zone « feuille » */
+  const lab=new Int32Array(N).fill(-1),st=[];let bestN=0,bestL=-1,id=0;
+  for(let p=0;p<N;p++){if(lab[p]!==-1||!m[p])continue;let n=0;st.push(p);lab[p]=id;
+    while(st.length){const q=st.pop();n++;const xx=q%w,y=(q-xx)/w;
+      if(xx>0&&lab[q-1]===-1&&m[q-1]){lab[q-1]=id;st.push(q-1)}if(xx<w-1&&lab[q+1]===-1&&m[q+1]){lab[q+1]=id;st.push(q+1)}
+      if(y>0&&lab[q-w]===-1&&m[q-w]){lab[q-w]=id;st.push(q-w)}if(y<h-1&&lab[q+w]===-1&&m[q+w]){lab[q+w]=id;st.push(q+w)}}
     if(n>bestN){bestN=n;bestL=id}id++}
-  const def=[[.04*W,.04*H],[.96*W,.04*H],[.96*W,.96*H],[.04*W,.96*H]];
-  if(bestL<0||bestN<.12*w*h)return def;
-  let tl=[0,0,1e9],tr=[0,0,-1e9],br=[0,0,-1e9],bl=[0,0,1e9];
-  for(let p=0;p<w*h;p++){if(lab[p]!==bestL)continue;const x=p%w,y=(p-x)/w;
-    if(x+y<tl[2])tl=[x,y,x+y];if(x+y>br[2])br=[x,y,x+y];if(x-y>tr[2])tr=[x,y,x-y];if(x-y<bl[2])bl=[x,y,x-y]}
-  const q=[tl,tr,br,bl].map(([x,y])=>[(x+.5)/k,(y+.5)/k]);
-  let a=0;for(let i=0;i<4;i++){const[x1,y1]=q[i],[x2,y2]=q[(i+1)%4];a+=x1*y2-x2*y1}a=Math.abs(a)/2;
-  return a<.12*W*H?def:q}
+  if(bestL<0||bestN<.12*N||bestN>.985*N)return def;
+  /* enveloppe convexe puis quadrilatère d'aire maximale */
+  const pts=[];for(let y=0;y<h;y++){let a=-1,b=-1;for(let xx=0;xx<w;xx++)if(lab[y*w+xx]===bestL){if(a<0)a=xx;b=xx}if(a>=0){pts.push([a,y]);if(b!==a)pts.push([b,y])}}
+  pts.sort((u,v)=>u[0]-v[0]||u[1]-v[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];
+  for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+  for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+  const hull=lo.slice(0,-1).concat(up.slice(0,-1));if(hull.length<4)return def;
+  const area=q=>{let a=0;for(let i=0;i<4;i++){const[x1,y1]=q[i],[x2,y2]=q[(i+1)%4];a+=x1*y2-x2*y1}return Math.abs(a)/2};
+  const arg=f=>{let bi=0,bv=-Infinity;hull.forEach((p,i)=>{const v=f(p);if(v>bv){bv=v;bi=i}});return bi};
+  const idx=[arg(p=>-p[0]-p[1]),arg(p=>p[0]-p[1]),arg(p=>p[0]+p[1]),arg(p=>p[1]-p[0])];
+  for(let it=0;it<5;it++)for(let c=0;c<4;c++){let bA=-1,bj=idx[c];for(let j=0;j<hull.length;j++){const t=idx.slice();t[c]=j;const A=area(t.map(i=>hull[i]));if(A>bA){bA=A;bj=j}}idx[c]=bj}
+  let q=idx.map(i=>hull[i]);if(area(q)<.12*N)return def;
+  /* marge de sécurité : on élargit légèrement pour ne jamais couper le texte */
+  const cx=q.reduce((s,p)=>s+p[0],0)/4,cy=q.reduce((s,p)=>s+p[1],0)/4;
+  return q.map(([px,py])=>[Math.min(W,Math.max(0,(cx+(px-cx)*1.025+.5)/k)),Math.min(H,Math.max(0,(cy+(py-cy)*1.025+.5)/k))])}
 function homog(from,to){/* résout H tel que to = H(from) */
   const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=from[i],[u,v]=to[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
   for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;[A[c],A[m]]=[A[m],A[c]];[b[c],b[m]]=[b[m],b[c]];
@@ -514,7 +537,7 @@ function homog(from,to){/* résout H tel que to = H(from) */
   return b.map((v,i)=>v/A[i][i]).concat([1])}
 function warpScan(src,q){
   const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let ow=Math.max(d(q[0],q[1]),d(q[3],q[2])),oh=Math.max(d(q[0],q[3]),d(q[1],q[2]));
-  const k=1300/Math.max(ow,oh);ow=Math.round(ow*k);oh=Math.round(oh*k);
+  const SC=Object.assign({max:2000,q:.5,w:.86,g:1.7},window.__SC||{});const k=SC.max/Math.max(ow,oh);ow=Math.round(ow*k);oh=Math.round(oh*k);
   const Hm=homog([[0,0],[ow,0],[ow,oh],[0,oh]],q),W=src.width,H=src.height,g=grayOf(src),o=new Float32Array(ow*oh);
   for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const z=Hm[6]*x+Hm[7]*y+1;let u=(Hm[0]*x+Hm[1]*y+Hm[2])/z,v=(Hm[3]*x+Hm[4]*y+Hm[5])/z;
     u=Math.min(W-1.001,Math.max(0,u));v=Math.min(H-1.001,Math.max(0,v));const x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,i=y0*W+x0;
@@ -527,8 +550,8 @@ function warpScan(src,q){
   for(let y=0;y<oh;y++){const gy=Math.min(bh-1.001,Math.max(0,y/B-.5)),y0=gy|0,fy=gy-y0;
     for(let x=0;x<ow;x++){const gx=Math.min(bw-1.001,Math.max(0,x/B-.5)),x0=gx|0,fx=gx-x0,j=y0*bw+x0;
       const b=(bg2[j]*(1-fx)+bg2[j+1]*fx)*(1-fy)+(bg2[j+bw]*(1-fx)+bg2[j+bw+1]*fx)*fy;
-      let v=Math.min(1,o[y*ow+x]/Math.max(40,b));v=v>.9?255:Math.pow(v/.9,2.4)*255;const p=(y*ow+x)*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}}
-  cx.putImageData(id,0,0);return new Promise(r=>c.toBlob(r,'image/jpeg',.38))}
+      let v=Math.min(1,o[y*ow+x]/Math.max(40,b));v=v>SC.w?255:Math.pow(v/SC.w,SC.g)*255;const p=(y*ow+x)*4;a[p]=a[p+1]=a[p+2]=v;a[p+3]=255}}
+  cx.putImageData(id,0,0);return new Promise(r=>c.toBlob(r,'image/jpeg',SC.q))}
 let scan=null;
 async function openScan(file){
   const src=await loadSrc(file);const q=detectQuad(src);scan={src,q};$('scn').hidden=false;$('eBtS').textContent='';
