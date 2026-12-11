@@ -794,7 +794,7 @@ const NOMVIDE=new Set(['m','mr','mme','mlle','monsieur','madame','mademoiselle',
 const toks=t=>sansAcc(t).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(x=>x&&!NOMVIDE.has(x));
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let pr=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const cu=[i];for(let j=1;j<=n;j++)cu[j]=Math.min(pr[j]+1,cu[j-1]+1,pr[j-1]+(a[i-1]===b[j-1]?0:1));pr=cu}return pr[n]}
 /* écriture « phonétique » simple : Noah = Noa, Mohammed = Mohamed, Philippe = Filipe, Lefebvre = Lefevre */
-const phon=t=>t.replace(/ph/g,'f').replace(/([^cs])h/g,'$1').replace(/^h/,'').replace(/h$/,'').replace(/y/g,'i').replace(/qu|ck|k/g,'k').replace(/c(?=[aou])/g,'k').replace(/bv/g,'v').replace(/(.)\1+/g,'$1').replace(/[esxtd]$/,'');
+const phon=t=>t.replace(/eau|au/g,'o').replace(/ai|ei/g,'e').replace(/c(?=[eiy])/g,'s').replace(/g(?=[ei])/g,'j').replace(/e([nm])(?=[^aeiouy]|$)/g,'a$1').replace(/ph/g,'f').replace(/([^cs])h/g,'$1').replace(/^h/,'').replace(/h$/,'').replace(/y/g,'i').replace(/qu|ck|k/g,'k').replace(/c(?=[aou])/g,'k').replace(/bv/g,'v').replace(/(.)\1+/g,'$1').replace(/[esxtd]$/,'');
 const tokEq=(a,b)=>{if(a===b)return true;const pa=phon(a),pb=phon(b);if(pa.length>=2&&pa===pb)return true;
   return Math.min(pa.length,pb.length)>=5&&lev(pa,pb)<=Math.max(1,Math.floor(Math.max(pa.length,pb.length)/5))};
 function memeNom(x,y){const A=toks(x),B=toks(y);if(!A.length||!B.length)return false;const[p,g]=A.length<=B.length?[A,B]:[B,A];
@@ -857,12 +857,14 @@ function corrigeNom(raw){/* renvoie {nom, fix, alts} pour un client (éventuelle
 function appliqueNom(c){if(!c||!c.client)return c;const r=corrigeNom(c.client);if(r.fix||r.nom!==c.client){c._from=c.client;c.client=r.nom}c._alts=r.alts;return c}
 function showSug(c){const el=$('eSug');if(!el)return;const v=$('eCli').value.trim();let h='';
   if(c&&c._from&&c._from!==v&&v===c.client)h=`<span class="fix">✓ Corrigé d’après la liste (dicté : « ${esc(c._from)} »)</span><button type="button" data-undo="1">Annuler</button>`;
-  else{const r=v?corrigeNom(v):null;const alts=r?(r.fix&&r.nom!==v?[r.nom]:r.alts).filter(x=>x!==v):[];if(alts.length)h='Vouliez-vous dire :'+alts.map(a=>`<button type="button" data-pick="${esc(a)}">${esc(a)}</button>`).join('')}
+  else{const r=v?corrigeNom(v):null;let alts=r?(r.fix&&r.nom!==v?[r.nom]:r.alts).filter(x=>x!==v):[];
+    const q=toks(v).join(' ');if(q.length>=2){const pre=PAT.filter(p=>{const n=toks(p.nom);return n.join(' ').startsWith(q)||n.some(w=>w.startsWith(q))}).sort((a,b)=>(b.nb||1)-(a.nb||1)).map(p=>p.nom).filter(n=>toks(n).join(' ')!==q);
+      alts=[...new Set(pre.concat(alts))].slice(0,4)}if(alts.length)h='Vouliez-vous dire :'+alts.map(a=>`<button type="button" data-pick="${esc(a)}">${esc(a)}</button>`).join('')}
   el.innerHTML=h;el.hidden=!h}
 $('eSug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!editing)return;
   if(b.dataset.undo){$('eCli').value=editing.c._from;editing.c._from='';}else{$('eCli').value=b.dataset.pick;editing.c._from=''}
   touched=true;$('eSug').hidden=true;$('eSug').innerHTML=''});
-let sugT=0;$('eCli').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>showSug(editing&&editing.c),250)});
+let sugT=0;$('eCli').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>showSug(editing&&editing.c),120)});
 /* liste (patrons) */
 function renderPat(){if(!$('pList'))return;const q=$('pFind').value.trim();const L=PAT.filter(p=>!q||toks(p.nom).join(' ').includes(toks(q).join(' '))||memeNom(q,p.nom)).slice(0,300);
   $('pCount').textContent='('+PAT.length+')';
