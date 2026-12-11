@@ -790,8 +790,13 @@ function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
   const map={},list=[],nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
   const add=(it,lvl,txt)=>{(map[it.c.id]=map[it.c.id]||[]).push({lvl,txt})};
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const A=items[i],B=items[j],pa=plage(A.c),pb=plage(B.c);
-    if(!pa||!pb||!(pa[0]<pb[1]&&pb[0]<pa[1]))continue;
+    const croise=pa&&pb&&pa[0]<pb[1]&&pb[0]<pa[1];
     const nm=memeNom(A.c.client,B.c.client),lieu=memeLieu(A.c.ld,B.c.ld)||memeLieu(A.c.la,B.c.la);let lvl=null,why='';
+    if(!croise){/* même patient, même trajet (même sens) deux fois dans la journée, à des heures différentes */
+      if(!nm||!memeLieu(A.c.ld,B.c.ld)||!memeLieu(A.c.la,B.c.la))continue;
+      lvl=A.uid===B.uid?'o':'r';why=A.uid===B.uid?'même trajet saisi deux fois dans la journée : à vérifier':'même trajet chez deux chauffeurs dans la journée : double facturation ?';
+      add(A,lvl,(A.uid===B.uid?'Même trajet à ':'Aussi chez '+nom(B.uid)+' à ')+hh(B.c)+' · '+why);add(B,lvl,(A.uid===B.uid?'Même trajet à ':'Aussi chez '+nom(A.uid)+' à ')+hh(A.c)+' · '+why);
+      list.push({lvl,a:A,b:B,why});continue}
     if(A.uid===B.uid){if(nm){lvl='r';why='même client saisi deux fois'}else if((+A.c.nb>1||+B.c.nb>1)||(lieuPrecis(A.c.ld)&&lieuPrecis(A.c.la)&&memeLieu(A.c.ld,B.c.ld)&&memeLieu(A.c.la,B.c.la)))continue;else{lvl='r';why='horaires qui se croisent'}}
     else if(nm){lvl=lieu?'r':'o';why=lieu?'même client chez deux chauffeurs':'même nom chez deux chauffeurs, lieux différents : à vérifier'}
     if(!lvl)continue;
@@ -801,8 +806,8 @@ function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
   list.sort((x,y)=>(x.lvl===y.lvl?0:x.lvl==='r'?-1:1)||(mins(x.a.c.hd)-mins(y.a.c.hd)));
   return{date,map,list,items}}
 function conflHtml(){const L=confl.list,nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
-  if(!L.length)return '<div class="cfl ok">✓ Aucun chevauchement détecté ce jour</div>';
-  return '<div class="cfl"><b>⚠️ '+L.length+' chevauchement'+(L.length>1?'s':'')+' ce jour</b>'+L.map(x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
+  if(!L.length)return '<div class="cfl ok">✓ Aucun doublon ni chevauchement ce jour</div>';
+  return '<div class="cfl"><b>⚠️ '+L.length+' alerte'+(L.length>1?'s':'')+' ce jour (doublons, chevauchements)</b>'+L.map(x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
     <div class="w">${esc(nom(x.a.uid))} ${esc(hh(x.a.c))}${x.a.uid===x.b.uid?' et '+esc(hh(x.b.c)):' ↔ '+esc(nom(x.b.uid))+' '+esc(hh(x.b.c))}</div><div class="w">${esc(x.why)}</div></div>
     <div class="cfb"><button class="btn" data-u="${esc(x.a.uid)}">${esc(nom(x.a.uid))}</button>${x.a.uid!==x.b.uid?`<button class="btn" data-u="${esc(x.b.uid)}">${esc(nom(x.b.uid))}</button>`:''}</div></div>`).join('')+'</div>'}
 async function loadBoss(){
