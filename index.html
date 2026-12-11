@@ -657,7 +657,7 @@ function renderList(){
   $('sN').textContent=cs.length;$('sK').textContent=km.toLocaleString('fr-FR');
   const d0=day.debut||autoDeb(),d1=day.fin||autoFin();$('sH').textContent=d0&&d1?d0.replace(':','h')+'–'+d1.replace(':','h'):'–';
   $('tot').textContent=ro()?'Lecture seule':'';
-  let cmap={};if(isPatron()&&confl.date===day.date&&view){const others=confl.items.filter(x=>x.uid!==view.id);cmap=calcConfl(others.concat(day.courses.map(c=>({uid:view.id,c}))),day.date).map}
+  let cmap={};if(isPatron()&&view){const others=confl.date===day.date?confl.items.filter(x=>x.uid!==view.id):[];cmap=calcConfl(others.concat(day.courses.map(c=>({uid:view.id,c}))),day.date).map}
   const cf=c=>cmap[c.id]||null;
   $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw${cf(c)?' cf'+(cf(c).some(x=>x.lvl==='r')?'r':'o'):''}" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
@@ -781,6 +781,8 @@ const tokEq=(a,b)=>a===b||(Math.min(a.length,b.length)>=4&&lev(a,b)<=Math.floor(
 function memeNom(x,y){const A=toks(x),B=toks(y);if(!A.length||!B.length)return false;const[p,g]=A.length<=B.length?[A,B]:[B,A];
   return p.every(t=>t.length>=3&&g.some(u=>tokEq(t,u)))}
 function memeLieu(x,y){const a=toks(x).join(' '),b=toks(y).join(' ');return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=5&&lev(a,b)<=Math.floor(Math.max(a.length,b.length)/6)))}
+/* « Domicile », « maison »… ne désignent pas le même endroit pour deux patients différents */
+const lieuPrecis=x=>{const t=toks(x).filter(w=>!['domicile','dom','maison','chez','lui','elle','son','sa','residence'].includes(w));return t.length>0};
 const mins=h=>{const m=/^(\d{1,2}):(\d{2})/.exec(h||'');return m?+m[1]*60+ +m[2]:null};
 function plage(c){const a=mins(c.hd);if(a==null)return null;let b=mins(c.ha);if(b==null)b=a+30;else if(b<=a)b+=1440;return[a,b]}
 const hh=c=>(c.hd||'?').replace(':','h')+(c.ha?'–'+c.ha.replace(':','h'):'');
@@ -790,7 +792,7 @@ function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const A=items[i],B=items[j],pa=plage(A.c),pb=plage(B.c);
     if(!pa||!pb||!(pa[0]<pb[1]&&pb[0]<pa[1]))continue;
     const nm=memeNom(A.c.client,B.c.client),lieu=memeLieu(A.c.ld,B.c.ld)||memeLieu(A.c.la,B.c.la);let lvl=null,why='';
-    if(A.uid===B.uid){if(nm){lvl='r';why='même client saisi deux fois'}else if((+A.c.nb>1||+B.c.nb>1)||(memeLieu(A.c.ld,B.c.ld)&&memeLieu(A.c.la,B.c.la)))continue;else{lvl='r';why='horaires qui se croisent'}}
+    if(A.uid===B.uid){if(nm){lvl='r';why='même client saisi deux fois'}else if((+A.c.nb>1||+B.c.nb>1)||(lieuPrecis(A.c.ld)&&lieuPrecis(A.c.la)&&memeLieu(A.c.ld,B.c.ld)&&memeLieu(A.c.la,B.c.la)))continue;else{lvl='r';why='horaires qui se croisent'}}
     else if(nm){lvl=lieu?'r':'o';why=lieu?'même client chez deux chauffeurs':'même nom chez deux chauffeurs, lieux différents : à vérifier'}
     if(!lvl)continue;
     add(A,lvl,(A.uid===B.uid?'Chevauche sa course de ':'Aussi chez '+nom(B.uid)+' ')+hh(B.c)+(A.uid===B.uid?' ('+(B.c.client||'?')+')':'')+' · '+why);
@@ -822,7 +824,7 @@ async function loadBoss(){
     const bloc=(nom,a,btn,cls)=>`<div class="drv ${cls||''}"><div class="dh"><b>${esc(nom)}</b>${btn||''}</div><div class="g3">${cell('Jour',a.j)}${cell('Semaine',a.s)}${cell('Mois',a.m)}</div></div>`;
     $('bPer').textContent=dayLabel(date)[0]+' · '+P.lw+' · '+P.lm;
     const membre=t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`${nConf(t.id)?`<span class="cfn">⚠️ ${nConf(t.id)}</span>`:''}<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`);
-    $('bConf').innerHTML=conflHtml();
+    $('bConf').innerHTML=conflHtml();renderList();
     $('bRows').innerHTML=multi?socs.map(so=>`<div class="socH">${esc(socNom(so))}</div>`+bloc("Toute l'équipe",bySoc[so]||{j:z(),s:z(),m:z()},'','all')+team.filter(t=>(t.societe||'')===so).map(membre).join('')).join(''):bloc("Toute l'équipe",all,'','all')+team.map(membre).join('');
     const miss=all.m.miss+(all.s.miss>all.m.miss?all.s.miss-all.m.miss:0);
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
