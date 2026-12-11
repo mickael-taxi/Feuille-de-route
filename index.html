@@ -157,6 +157,12 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .socH{font-weight:800;font-size:15px;margin:18px 2px 6px}.socH:first-child{margin-top:4px}
 .drv{border:1px solid var(--line);border-radius:14px;padding:12px}
 .drv.all{background:var(--penbg);border-color:transparent}
+.sug{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.sug button{border:1px solid var(--pen);color:var(--pen);background:transparent;border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:15px;min-height:36px}
+.sug .fix{color:var(--ok,#15803d);font-weight:600}
+.plist{margin-top:8px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.plist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}.plist div:first-child{border-top:0}
+.plist small{color:var(--mute)}.plist button{border:0;background:transparent;color:#dc2626;font-size:20px;min-width:40px;min-height:36px}
 .cfl{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px;background:var(--card);display:grid;gap:10px}.cfl.ok{color:var(--mute);font-weight:600}
 .cfi{display:grid;grid-template-columns:12px 1fr;gap:4px 10px;align-items:start;border-top:1px solid var(--line);padding-top:10px}.cfi .w{font-size:14px;color:var(--mute)}
 .cfi .dot{width:12px;height:12px;border-radius:50%;margin-top:5px;background:#dc2626}.cfi.o .dot{background:#f59e0b}
@@ -221,6 +227,15 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
       <div class="row" style="margin-top:12px"><button class="btn pri" id="tSave">Enregistrer les tarifs</button><button class="btn" id="tCancel" type="button">Annuler</button></div>
       </div>
       <div class="sync" id="tStat"></div>
+    </div>
+    <div class="card boss">
+      <h2>Patients connus <span id="pCount" class="sync" style="font-weight:400"></span></h2>
+      <div class="sync">Cette liste sert à corriger les noms mal compris à la dictée. Elle se remplit toute seule avec les courses enregistrées. Vous pouvez aussi coller une liste ou un planning WhatsApp.</div>
+      <textarea id="pPaste" rows="4" placeholder="Collez ici des noms ou un planning (ex. « Boualaoui 8h A/R »)" style="margin-top:10px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri" type="button" id="pAdd">Ajouter à la liste</button></div>
+      <input id="pFind" type="search" placeholder="Rechercher un patient" style="margin-top:12px" autocomplete="off">
+      <div id="pList" class="plist"></div>
+      <div class="sync" id="pStat2" aria-live="polite"></div>
     </div>
     <div class="card boss">
       <h2>Nouveau chauffeur</h2>
@@ -350,7 +365,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <form class="ed" id="ed" hidden>
   <div class="grip"></div>
   <h2 id="edT">Vérifier la course</h2>
-  <div class="c6"><label for="eCli">Nom du client</label><input id="eCli"></div>
+  <div class="c6"><label for="eCli">Nom du client</label><input id="eCli" autocomplete="off"><div class="sug" id="eSug" hidden></div></div>
   <div class="c2"><label for="eHd">Départ</label><input type="time" id="eHd"></div>
   <div class="c4"><label for="eLd">Lieu de départ</label><input id="eLd"></div>
   <div class="c2"><label for="eHa">Arrivée</label><input type="time" id="eHa"></div>
@@ -421,6 +436,7 @@ async function start(session){
   view=me;$('auth').hidden=true;$('app').hidden=false;showMe();
   await loadDay(today());
   try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
+  loadPatients();
   if(me.role==='patron'){loadTarifs().then(loadBoss);btCheck()}
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
@@ -818,6 +834,50 @@ function conflHtml(){const L=confl.list,nom=u=>((team.find(t=>t.id===u)||{}).nom
   return '<div class="cfl"><b>⚠️ '+L.length+' alerte'+(L.length>1?'s':'')+' ce jour (doublons, chevauchements)</b>'+L.map(x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
     <div class="w">${esc(nom(x.a.uid))} ${esc(hh(x.a.c))}${x.a.uid===x.b.uid?' et '+esc(hh(x.b.c)):' ↔ '+esc(nom(x.b.uid))+' '+esc(hh(x.b.c))}</div><div class="w">${esc(x.why)}</div></div>
     <div class="cfb"><button class="btn" data-u="${esc(x.a.uid)}">${esc(nom(x.a.uid))}</button>${x.a.uid!==x.b.uid?`<button class="btn" data-u="${esc(x.b.uid)}">${esc(nom(x.b.uid))}</button>`:''}</div></div>`).join('')+'</div>'}
+/* ---------- patients connus : correction des noms dictés ---------- */
+let PAT=LS.get('fr:pat')||[];
+const pkey=t=>phon(toks(t).join(''));
+const partsNom=t=>String(t||'').split(/\s*(?:&|\+|,|\/|\bet\b)\s*/i).map(x=>x.trim()).filter(Boolean);
+async function loadPatients(){if(!sb||!me)return;try{const{data,error}=await sb.from('patients').select('nom,nb,societe').order('nb',{ascending:false}).limit(3000);if(error)throw error;
+  PAT=(data||[]).filter(x=>!me.societe||!x.societe||x.societe===me.societe);LS.set('fr:pat',PAT);if(me.role==='patron')renderPat()}catch(e){}}
+function matchUn(raw){/* -> {exact, best, alts} */
+  const k=pkey(raw),tk=toks(raw).join(' ');if(!k||!PAT.length)return null;const sc=[];
+  for(const p of PAT){const pk=pkey(p.nom);if(!pk)continue;
+    if(toks(p.nom).join(' ')===tk)return{exact:p.nom};
+    let d=pk===k?0:lev(k,pk)/Math.max(k.length,pk.length);
+    if(d>0&&memeNom(raw,p.nom))d=Math.min(d,.12);
+    if(d<=.34)sc.push({nom:p.nom,d,nb:p.nb||1})}
+  if(!sc.length)return null;sc.sort((a,b)=>a.d-b.d||b.nb-a.nb);
+  const sure=sc[0].d<=.2&&(sc.length===1||sc[1].d-sc[0].d>=.08||sc[0].d===0);
+  return{best:sure?sc[0].nom:null,alts:sc.slice(0,3).map(x=>x.nom)}}
+function corrigeNom(raw){/* renvoie {nom, fix, alts} pour un client (éventuellement plusieurs patients) */
+  const parts=partsNom(raw);if(!parts.length||!PAT.length)return{nom:raw,fix:false,alts:[]};
+  let fix=false,alts=[];const out=parts.map(x=>{const m=matchUn(x);if(!m)return x;if(m.exact)return m.exact;if(m.best){fix=true;return m.best}if(parts.length===1)alts=m.alts;return x});
+  return{nom:out.join(' & '),fix,alts}}
+function appliqueNom(c){if(!c||!c.client)return c;const r=corrigeNom(c.client);if(r.fix||r.nom!==c.client){c._from=c.client;c.client=r.nom}c._alts=r.alts;return c}
+function showSug(c){const el=$('eSug');if(!el)return;const v=$('eCli').value.trim();let h='';
+  if(c&&c._from&&c._from!==v&&v===c.client)h=`<span class="fix">✓ Corrigé d’après la liste (dicté : « ${esc(c._from)} »)</span><button type="button" data-undo="1">Annuler</button>`;
+  else{const r=v?corrigeNom(v):null;const alts=r?(r.fix&&r.nom!==v?[r.nom]:r.alts).filter(x=>x!==v):[];if(alts.length)h='Vouliez-vous dire :'+alts.map(a=>`<button type="button" data-pick="${esc(a)}">${esc(a)}</button>`).join('')}
+  el.innerHTML=h;el.hidden=!h}
+$('eSug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!editing)return;
+  if(b.dataset.undo){$('eCli').value=editing.c._from;editing.c._from='';}else{$('eCli').value=b.dataset.pick;editing.c._from=''}
+  touched=true;$('eSug').hidden=true;$('eSug').innerHTML=''});
+let sugT=0;$('eCli').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>showSug(editing&&editing.c),250)});
+/* liste (patrons) */
+function renderPat(){if(!$('pList'))return;const q=$('pFind').value.trim();const L=PAT.filter(p=>!q||toks(p.nom).join(' ').includes(toks(q).join(' '))||memeNom(q,p.nom)).slice(0,300);
+  $('pCount').textContent='('+PAT.length+')';
+  $('pList').innerHTML=L.length?L.map(p=>`<div><span>${esc(p.nom)}</span><button type="button" data-del="${esc(p.nom)}" aria-label="Retirer ${esc(p.nom)}">×</button></div>`).join(''):'<div><small>'+(PAT.length?'Aucun patient trouvé':'La liste est vide pour le moment')+'</small></div>'}
+$('pFind').addEventListener('input',renderPat);
+function nomsDepuisTexte(t){const out=[];for(let line of String(t).split(/\n+/)){line=line.trim();if(!line||/dispatch|planning|^à\s/i.test(line))continue;
+    line=line.replace(/\b\d{1,2}\s*[hH:]\s*\d{0,2}\b/g,' ').replace(/\b(?:a\/r|ar|aller|retour|pec|rdv)\b/gi,' ').replace(/[0-9]+/g,' ').replace(/\s+/g,' ').trim();
+    for(const n of partsNom(line)){const c=n.replace(/^(?:m\.?|mr\.?|mme\.?|mlle\.?|monsieur|madame|mademoiselle)\s+/i,'').trim();if(c.length>=2&&!out.some(x=>toks(x).join(' ')===toks(c).join(' ')))out.push(c[0].toUpperCase()+c.slice(1))}}
+  return out}
+$('pAdd').addEventListener('click',async()=>{const noms=nomsDepuisTexte($('pPaste').value);if(!noms.length){$('pStat2').textContent='Aucun nom trouvé dans le texte.';return}
+  $('pAdd').disabled=true;try{const{data,error}=await sb.rpc('patients_ajouter',{noms});if(error)throw error;$('pPaste').value='';$('pStat2').textContent='✓ '+noms.length+' nom(s) lus, '+(data||0)+' nouveau(x) : '+noms.join(', ');await loadPatients()}
+  catch(e){$('pStat2').textContent='Ajout impossible : '+(e.message||e)}$('pAdd').disabled=false});
+$('pList').addEventListener('click',async e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Retirer ?';b.style.fontSize='14px';setTimeout(()=>{if(b.isConnected){b.dataset.arm='';b.textContent='×';b.style.fontSize=''}},3000);return}
+  try{const{error}=await sb.from('patients').delete().eq('societe',me.societe).eq('nom',b.dataset.del);if(error)throw error;PAT=PAT.filter(p=>p.nom!==b.dataset.del);LS.set('fr:pat',PAT);renderPat()}catch(e2){$('pStat2').textContent='Suppression impossible : '+(e2.message||e2)}});
 async function loadBoss(){
   const run=++bossRun;
   try{
@@ -942,13 +1002,13 @@ function getBill(){const t=segGet('eType')||'cpam';return{type:t,nb:+segGet('eNb
 for(const id of['eType','eNb','ePmr'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;segSet(id,b.dataset.v);touched=true;if(id==='eType')$('ed').classList.toggle('prive',b.dataset.v==='prive')});
 function openEd(c,existing){
   touched=false;$('scrim').hidden=false;$('dict').hidden=true;
-  editing={c:Object.assign({id:newId()},c),existing};
+  editing={c:Object.assign({id:newId()},c),existing};if(!existing)appliqueNom(editing.c);
   for(const k in F)$(F[k]).value=(editing.c[k]==null?'':editing.c[k]);
   if(!editing.c.veh&&!existing)$('eVeh').value=me.vehicule||'';
   setBill(editing.c);btStat();
   $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
   $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
-  updQueue();
+  showSug(editing.c);updQueue();
 }
 function closeEdNow(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;pending=[];updQueue()}
 function closeEd(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;if(pending.length)openEd(pending.shift(),false);else updQueue()}
@@ -956,7 +1016,7 @@ $('scrim').addEventListener('click',()=>closeEd());
 function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':'';$('edT').textContent=editing?(editing.existing?'Modifier la course':'Vérifier la course'+(pending.length?' ('+pending.length+' à suivre)':'')):''}
 $('ed').addEventListener('submit',e=>{
   e.preventDefault();if(!editing||ro())return;
-  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;
+  const c=editing.c;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;delete c._from;delete c._alts;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
   const blob=editing.btBlob;
@@ -1061,7 +1121,7 @@ async function aiParse(text){
   if(!sb||!navigator.onLine)return null;
   const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);
   try{
-    const{data,error}=await sb.functions.invoke('lire-course',{body:{text},signal:ctl.signal});
+    const{data,error}=await sb.functions.invoke('lire-course',{body:{text,patients:PAT.slice(0,400).map(p=>p.nom)},signal:ctl.signal});
     if(error){let m=error.message||'erreur';try{if(error.context&&error.context.json){const j=await error.context.json();if(j&&j.error)m=j.error}}catch(e){}aiErr=String(m).slice(0,160);return null}
     if(!data||!Array.isArray(data.courses)){aiErr='réponse vide';return null}
     aiErr='';return data.courses.filter(c=>c.client||c.hd||c.ld||c.la);
@@ -1069,7 +1129,7 @@ async function aiParse(text){
 }
 let parseRun=0,touched=false;const savedRaw={};
 ['eCli','eHd','eLd','eHa','eLa','eKm','eVeh'].forEach(id=>$(id).addEventListener('input',()=>{touched=true}));
-function fillEd(c){for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing){const b=getBill();Object.assign(editing.c,c);if(c.type||c.nb>1||c.pmr)setBill(Object.assign(b,{type:c.type||b.type,nb:c.nb||b.nb,pmr:c.pmr||b.pmr,prix:c.prix||b.prix}))}}
+function fillEd(c){appliqueNom(c);if(editing){editing.c._from=c._from||''}for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing){const b=getBill();Object.assign(editing.c,c);if(c.type||c.nb>1||c.pmr)setBill(Object.assign(b,{type:c.type||b.type,nb:c.nb||b.nb,pmr:c.pmr||b.pmr,prix:c.prix||b.prix}))}showSug(editing&&Object.assign({},editing.c,{client:c.client}))}
 function parseNow(){
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
@@ -1089,7 +1149,7 @@ function parseNow(){
     // fiches déjà enregistrées sans retouche : on les corrige avec la lecture de Claude
     let fixed=0;
     res.forEach((r,i)=>{const id=savedRaw[run+':'+i];if(!id)return;const k=day.courses.findIndex(x=>x.id===id);if(k<0)return;
-      const c=day.courses[k];for(const f of['client','hd','ld','ha','la','km'])c[f]=r[f]||'';if(r.veh)c.veh=r.veh;pushCourse(c);fixed++;delete savedRaw[run+':'+i]});
+      const c=day.courses[k];appliqueNom(r);for(const f of['client','hd','ld','ha','la','km'])c[f]=r[f]||'';if(r.veh)c.veh=r.veh;pushCourse(c);fixed++;delete savedRaw[run+':'+i]});
     if(fixed)renderList();
     const cur=(editing&&!editing.existing&&editing.c._b===run)?editing.c._i:null;
     if(cur===null){
