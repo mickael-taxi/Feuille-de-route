@@ -157,6 +157,13 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .socH{font-weight:800;font-size:15px;margin:18px 2px 6px}.socH:first-child{margin-top:4px}
 .drv{border:1px solid var(--line);border-radius:14px;padding:12px}
 .drv.all{background:var(--penbg);border-color:transparent}
+.cfl{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px;background:var(--card);display:grid;gap:10px}.cfl.ok{color:var(--mute);font-weight:600}
+.cfi{display:grid;grid-template-columns:12px 1fr;gap:4px 10px;align-items:start;border-top:1px solid var(--line);padding-top:10px}.cfi .w{font-size:14px;color:var(--mute)}
+.cfi .dot{width:12px;height:12px;border-radius:50%;margin-top:5px;background:#dc2626}.cfi.o .dot{background:#f59e0b}
+.cfb{grid-column:2;display:flex;gap:8px;flex-wrap:wrap}.cfb .btn{min-height:38px;padding:4px 12px;font-size:15px}
+.cfn{color:#dc2626;font-weight:800;margin-left:auto;margin-right:8px;white-space:nowrap}
+.sw.cfr .cr{border:2px solid #dc2626;background:color-mix(in srgb,#dc2626 7%,var(--card))}.sw.cfo .cr{border:2px solid #f59e0b;background:color-mix(in srgb,#f59e0b 8%,var(--card))}
+.cfx{grid-column:1/-1;font-size:14px;font-weight:600;color:#b91c1c;margin-top:6px}.sw.cfo .cfx{color:#b45309}
 .drv .dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .drv .dh b{font-size:17px}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -178,6 +185,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
     <div class="card boss" id="boss">
       <h2>Chiffre d'affaires</h2>
       <div class="sync" id="bPer">Choisissez le jour avec les flèches en haut.</div>
+      <div id="bConf"></div>
       <div id="bRows" class="drvs"></div>
       <div class="sync" id="bTot"></div>
     </div>
@@ -649,10 +657,11 @@ function renderList(){
   $('sN').textContent=cs.length;$('sK').textContent=km.toLocaleString('fr-FR');
   const d0=day.debut||autoDeb(),d1=day.fin||autoFin();$('sH').textContent=d0&&d1?d0.replace(':','h')+'–'+d1.replace(':','h'):'–';
   $('tot').textContent=ro()?'Lecture seule':'';
-  $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
+  const cf=c=>isPatron()&&confl.date===day.date&&confl.map[c.id]||null;
+  $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw${cf(c)?' cf'+(cf(c).some(x=>x.lvl==='r')?'r':'o'):''}" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div></button></div>`).join('')
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div>${cf(c)?'<div class="cfx">'+cf(c).map(x=>'⚠️ '+esc(x.txt)).join('<br>')+'</div>':''}</button></div>`).join('')
     :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.':'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
   $('swHint').hidden=!cs.length||ro();
   if(isPatron()&&T){const r=caJour(cs,day.date,view.id);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
@@ -761,6 +770,38 @@ function periodes(date){const [y,m,d]=date.split('-').map(Number);const dt=new D
   const ws=new Date(y,m-1,d-w),we=new Date(y,m-1,d-w+6),ms=new Date(y,m-1,1),me_=new Date(y,m,0);
   return{ws:ymd(ws),we:ymd(we),ms:ymd(ms),me:ymd(me_),from:ymd(ws<ms?ws:ms),to:ymd(we>me_?we:me_),
     lw:'Semaine du '+ws.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' au '+we.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),lm:MOIS[m-1]+' '+y}}
+/* ---------- chevauchements de courses (affichage seulement, ne bloque rien) ---------- */
+let confl={date:'',map:{},list:[]};
+const sansAcc=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const NOMVIDE=new Set(['m','mr','mme','mlle','monsieur','madame','mademoiselle','mm','et','de','du','la','le','les','client','patient']);
+const toks=t=>sansAcc(t).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(x=>x&&!NOMVIDE.has(x));
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let pr=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const cu=[i];for(let j=1;j<=n;j++)cu[j]=Math.min(pr[j]+1,cu[j-1]+1,pr[j-1]+(a[i-1]===b[j-1]?0:1));pr=cu}return pr[n]}
+const tokEq=(a,b)=>a===b||(Math.min(a.length,b.length)>=4&&lev(a,b)<=Math.floor(Math.max(a.length,b.length)/5));
+function memeNom(x,y){const A=toks(x),B=toks(y);if(!A.length||!B.length)return false;const[p,g]=A.length<=B.length?[A,B]:[B,A];
+  return p.every(t=>t.length>=3&&g.some(u=>tokEq(t,u)))}
+function memeLieu(x,y){const a=toks(x).join(' '),b=toks(y).join(' ');return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=5&&lev(a,b)<=Math.floor(Math.max(a.length,b.length)/6)))}
+const mins=h=>{const m=/^(\d{1,2}):(\d{2})/.exec(h||'');return m?+m[1]*60+ +m[2]:null};
+function plage(c){const a=mins(c.hd);if(a==null)return null;let b=mins(c.ha);if(b==null)b=a+30;else if(b<=a)b+=1440;return[a,b]}
+const hh=c=>(c.hd||'?').replace(':','h')+(c.ha?'–'+c.ha.replace(':','h'):'');
+function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
+  const map={},list=[],nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
+  const add=(it,lvl,txt)=>{(map[it.c.id]=map[it.c.id]||[]).push({lvl,txt})};
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const A=items[i],B=items[j],pa=plage(A.c),pb=plage(B.c);
+    if(!pa||!pb||!(pa[0]<pb[1]&&pb[0]<pa[1]))continue;
+    const nm=memeNom(A.c.client,B.c.client),lieu=memeLieu(A.c.ld,B.c.ld)||memeLieu(A.c.la,B.c.la);let lvl=null,why='';
+    if(A.uid===B.uid){if(nm){lvl='r';why='même client saisi deux fois'}else if((+A.c.nb>1||+B.c.nb>1)||(memeLieu(A.c.ld,B.c.ld)&&memeLieu(A.c.la,B.c.la)))continue;else{lvl='r';why='horaires qui se croisent'}}
+    else if(nm){lvl=lieu?'r':'o';why=lieu?'même client chez deux chauffeurs':'même nom chez deux chauffeurs, lieux différents : à vérifier'}
+    if(!lvl)continue;
+    add(A,lvl,(A.uid===B.uid?'Chevauche sa course de ':'Aussi chez '+nom(B.uid)+' ')+hh(B.c)+(A.uid===B.uid?' ('+(B.c.client||'?')+')':'')+' · '+why);
+    add(B,lvl,(A.uid===B.uid?'Chevauche sa course de ':'Aussi chez '+nom(A.uid)+' ')+hh(A.c)+(A.uid===B.uid?' ('+(A.c.client||'?')+')':'')+' · '+why);
+    list.push({lvl,a:A,b:B,why})}
+  list.sort((x,y)=>(x.lvl===y.lvl?0:x.lvl==='r'?-1:1)||(mins(x.a.c.hd)-mins(y.a.c.hd)));
+  return{date,map,list}}
+function conflHtml(){const L=confl.list,nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
+  if(!L.length)return '<div class="cfl ok">✓ Aucun chevauchement détecté ce jour</div>';
+  return '<div class="cfl"><b>⚠️ '+L.length+' chevauchement'+(L.length>1?'s':'')+' ce jour</b>'+L.map(x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
+    <div class="w">${esc(nom(x.a.uid))} ${esc(hh(x.a.c))}${x.a.uid===x.b.uid?' et '+esc(hh(x.b.c)):' ↔ '+esc(nom(x.b.uid))+' '+esc(hh(x.b.c))}</div><div class="w">${esc(x.why)}</div></div>
+    <div class="cfb"><button class="btn" data-u="${esc(x.a.uid)}">${esc(nom(x.a.uid))}</button>${x.a.uid!==x.b.uid?`<button class="btn" data-u="${esc(x.b.uid)}">${esc(nom(x.b.uid))}</button>`:''}</div></div>`).join('')+'</div>'}
 async function loadBoss(){
   const run=++bossRun;
   try{
@@ -770,6 +811,8 @@ async function loadBoss(){
     team=p.data;if(k.data)$('bCode').textContent=k.data.code;if(T){if(!$('tParis').querySelector('input'))renderParis();tarifsSummary()}
     const z=()=>({n:0,km:0,ca:0,miss:0});const per={},all={j:z(),s:z(),m:z()},bySoc={};
     const socOf=uid=>(team.find(t=>t.id===uid)||{}).societe||'';const socs=[...new Set(team.map(t=>t.societe||''))].sort((a,b)=>(a===me.societe?-1:b===me.societe?1:a.localeCompare(b)));const multi=socs.length>1;
+    confl=calcConfl((c.data||[]).filter(r=>r.jour===date).map(r=>({uid:r.user_id,c:fromRow(r)})),date);
+    const nConf=u=>{const ids=new Set();for(const x of confl.list){if(x.a.uid===u)ids.add(x.a.c.id);if(x.b.uid===u)ids.add(x.b.c.id)}return ids.size};
     const byDay={};for(const r of c.data||[]){const kk=r.user_id+'|'+r.jour;(byDay[kk]=byDay[kk]||{uid:r.user_id,date:r.jour,l:[]}).l.push(fromRow(r))}
     for(const D of Object.values(byDay)){const a=per[D.uid]||(per[D.uid]={j:z(),s:z(),m:z()});const r=caJour(D.l,D.date,D.uid);const km=D.l.reduce((s,x)=>s+num(x.km),0);
       const add=o=>{o.n+=D.l.length;o.km+=km;o.ca+=r.s;o.miss+=r.miss};const so=bySoc[socOf(D.uid)]||(bySoc[socOf(D.uid)]={j:z(),s:z(),m:z()});
@@ -777,7 +820,8 @@ async function loadBoss(){
     const cell=(lab,o)=>`<div><span>${lab}</span><strong>${T?esc(eur(Math.round(o.ca*100)/100))+(o.miss?' *':''):'–'}</strong><small>${o.n} course${o.n>1?'s':''} · ${Math.round(o.km).toLocaleString('fr-FR')} km</small></div>`;
     const bloc=(nom,a,btn,cls)=>`<div class="drv ${cls||''}"><div class="dh"><b>${esc(nom)}</b>${btn||''}</div><div class="g3">${cell('Jour',a.j)}${cell('Semaine',a.s)}${cell('Mois',a.m)}</div></div>`;
     $('bPer').textContent=dayLabel(date)[0]+' · '+P.lw+' · '+P.lm;
-    const membre=t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`);
+    const membre=t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`${nConf(t.id)?`<span class="cfn">⚠️ ${nConf(t.id)}</span>`:''}<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`);
+    $('bConf').innerHTML=conflHtml();
     $('bRows').innerHTML=multi?socs.map(so=>`<div class="socH">${esc(socNom(so))}</div>`+bloc("Toute l'équipe",bySoc[so]||{j:z(),s:z(),m:z()},'','all')+team.filter(t=>(t.societe||'')===so).map(membre).join('')).join(''):bloc("Toute l'équipe",all,'','all')+team.map(membre).join('');
     const miss=all.m.miss+(all.s.miss>all.m.miss?all.s.miss-all.m.miss:0);
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
@@ -789,6 +833,7 @@ $('bLink').addEventListener('focus',e=>e.target.select());
 $('bShareNew').addEventListener('click',async()=>{const t=msgNew();try{if(navigator.share){await navigator.share({title:'Feuille de route',text:t});return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(t);$('newStat').textContent='✓ Message copié : collez-le dans WhatsApp ou SMS.'}catch(e){$('newStat').textContent='Copiez le lien ci-dessus à la main.'}});
 $('bCopyNew').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(msgNew());toast('Lien et code copiés')}catch(e){$('bLink').select();$('newStat').textContent='Sélectionnez le lien et copiez-le.'}});
+$('bConf').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);showTab('Feuille')});
 $('bRows').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u);if(!t)return;view=t.id===me.id?me:t;loadDay(day.date);showTab('Feuille')});
 $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 
