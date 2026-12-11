@@ -783,7 +783,12 @@ const tokEq=(a,b)=>{if(a===b)return true;const pa=phon(a),pb=phon(b);if(pa.lengt
   return Math.min(pa.length,pb.length)>=5&&lev(pa,pb)<=Math.max(1,Math.floor(Math.max(pa.length,pb.length)/5))};
 function memeNom(x,y){const A=toks(x),B=toks(y);if(!A.length||!B.length)return false;const[p,g]=A.length<=B.length?[A,B]:[B,A];
   return p.every(t=>t.length>=3&&g.some(u=>tokEq(t,u)))}
-function memeLieu(x,y){const a=toks(x).join(' '),b=toks(y).join(' ');return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=5&&lev(a,b)<=Math.floor(Math.max(a.length,b.length)/6)))}
+/* lieux : abréviations acceptées (Orto = Orthophoniste, Dom = Domicile, Dial = Dialyse, Hop = Hôpital…) */
+const LIEUVIDE=new Set(['a','au','aux','vers','pour','centre','cabinet','rue','avenue','av','bd','boulevard','st','saint','ste','sainte']);
+const ltoks=t=>toks(t).filter(w=>!LIEUVIDE.has(w));
+const lieuTok=(a,b)=>{if(tokEq(a,b))return true;const pa=phon(a),pb=phon(b),[c,l]=pa.length<=pb.length?[pa,pb]:[pb,pa];if(c.length>=3&&l.startsWith(c))return true;const[r,q]=a.length<=b.length?[a,b]:[b,a];return r.length>=3&&q.startsWith(r)};
+function memeLieu(x,y){let A=ltoks(x),B=ltoks(y);if(!A.length)A=toks(x);if(!B.length)B=toks(y);if(!A.length||!B.length)return false;
+  const[p,g]=A.length<=B.length?[A,B]:[B,A];return p.every(t=>g.some(u=>lieuTok(t,u)))}
 /* « Domicile », « maison »… ne désignent pas le même endroit pour deux patients différents */
 const lieuPrecis=x=>{const t=toks(x).filter(w=>!['domicile','dom','maison','chez','lui','elle','son','sa','residence'].includes(w));return t.length>0};
 const mins=h=>{const m=/^(\d{1,2}):(\d{2})/.exec(h||'');return m?+m[1]*60+ +m[2]:null};
