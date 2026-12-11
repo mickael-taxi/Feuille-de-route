@@ -448,7 +448,7 @@ async function flush(){
     }catch(e){break}
     o=ops().filter(x=>x!==op&&JSON.stringify(x)!==JSON.stringify(op));setOps(o);
   }
-  flushing=false;status();flushBt();
+  flushing=false;status();flushBt();if(me&&me.role==='patron'&&!$('tabEquipe').hidden)loadBoss();
 }
 /* ---------- bons de transport (photos) ---------- */
 const idb=(()=>{let p;const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('fr-bt',1);r.onupgradeneeded=()=>r.result.createObjectStore('b');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
@@ -657,7 +657,8 @@ function renderList(){
   $('sN').textContent=cs.length;$('sK').textContent=km.toLocaleString('fr-FR');
   const d0=day.debut||autoDeb(),d1=day.fin||autoFin();$('sH').textContent=d0&&d1?d0.replace(':','h')+'–'+d1.replace(':','h'):'–';
   $('tot').textContent=ro()?'Lecture seule':'';
-  const cf=c=>isPatron()&&confl.date===day.date&&confl.map[c.id]||null;
+  let cmap={};if(isPatron()&&confl.date===day.date&&view){const others=confl.items.filter(x=>x.uid!==view.id);cmap=calcConfl(others.concat(day.courses.map(c=>({uid:view.id,c}))),day.date).map}
+  const cf=c=>cmap[c.id]||null;
   $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw${cf(c)?' cf'+(cf(c).some(x=>x.lvl==='r')?'r':'o'):''}" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
@@ -692,7 +693,7 @@ $('dPrev').addEventListener('click',()=>shiftDay(-1));$('dNext').addEventListene
 /* onglets */
 function showTab(t){for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
   for(const s of['Feuille','Equipe','Reglages'])$('tab'+s).hidden=s!==t;
-  $('dock').hidden=t!=='Feuille'||ro();window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30)}
+  $('dock').hidden=t!=='Feuille'||ro();window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30);if(t==='Equipe'&&me&&me.role==='patron')loadBoss()}
 for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.addEventListener('click',()=>showTab(b.dataset.tab));
 /* thème */
 let thMode=LS.get('fr:theme')||'auto';
@@ -771,7 +772,7 @@ function periodes(date){const [y,m,d]=date.split('-').map(Number);const dt=new D
   return{ws:ymd(ws),we:ymd(we),ms:ymd(ms),me:ymd(me_),from:ymd(ws<ms?ws:ms),to:ymd(we>me_?we:me_),
     lw:'Semaine du '+ws.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' au '+we.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),lm:MOIS[m-1]+' '+y}}
 /* ---------- chevauchements de courses (affichage seulement, ne bloque rien) ---------- */
-let confl={date:'',map:{},list:[]};
+let confl={date:'',map:{},list:[],items:[]};
 const sansAcc=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const NOMVIDE=new Set(['m','mr','mme','mlle','monsieur','madame','mademoiselle','mm','et','de','du','la','le','les','client','patient']);
 const toks=t=>sansAcc(t).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(x=>x&&!NOMVIDE.has(x));
@@ -796,7 +797,7 @@ function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
     add(B,lvl,(A.uid===B.uid?'Chevauche sa course de ':'Aussi chez '+nom(A.uid)+' ')+hh(A.c)+(A.uid===B.uid?' ('+(A.c.client||'?')+')':'')+' · '+why);
     list.push({lvl,a:A,b:B,why})}
   list.sort((x,y)=>(x.lvl===y.lvl?0:x.lvl==='r'?-1:1)||(mins(x.a.c.hd)-mins(y.a.c.hd)));
-  return{date,map,list}}
+  return{date,map,list,items}}
 function conflHtml(){const L=confl.list,nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
   if(!L.length)return '<div class="cfl ok">✓ Aucun chevauchement détecté ce jour</div>';
   return '<div class="cfl"><b>⚠️ '+L.length+' chevauchement'+(L.length>1?'s':'')+' ce jour</b>'+L.map(x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
