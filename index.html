@@ -863,7 +863,7 @@ function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
   return{date,map,list,items}}
 function conflHtml(){const L=confl.list,nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
   if(!L.length)return '<div class="cfl ok">✓ Aucun doublon ni chevauchement ce jour</div>';
-  const ligne=x=>x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
+  const ligne=x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
     <div class="w">${esc(nom(x.a.uid))} ${esc(hh(x.a.c))}${x.a.uid===x.b.uid?' et '+esc(hh(x.b.c)):' ↔ '+esc(nom(x.b.uid))+' '+esc(hh(x.b.c))}</div><div class="w">${esc(x.why)}</div></div>
     <div class="cfb"><button class="btn" data-u="${esc(x.a.uid)}">${esc(nom(x.a.uid))}</button>${x.a.uid!==x.b.uid?`<button class="btn" data-u="${esc(x.b.uid)}">${esc(nom(x.b.uid))}</button>`:''}</div></div>`;
   const titre='⚠️ '+L.length+' alerte'+(L.length>1?'s':'')+' ce jour (doublons, chevauchements)';
@@ -934,7 +934,7 @@ async function loadBoss(){
     const bloc=(nom,a,btn,cls)=>`<div class="drv ${cls||''}"><div class="dh"><b>${esc(nom)}</b>${btn||''}</div><div class="g3">${cell('Jour',a.j)}${cell('Semaine',a.s)}${cell('Mois',a.m)}</div></div>`;
     $('bPer').textContent=dayLabel(date)[0]+' · '+P.lw+' · '+P.lm;
     const membre=t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`${nConf(t.id)?`<span class="cfn">⚠️ ${nConf(t.id)}</span>`:''}<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`);
-    $('bConf').innerHTML=conflHtml();renderList();
+    const cfOuvert=!!$('bConf').querySelector('details[open]');$('bConf').innerHTML=conflHtml();if(cfOuvert){const d=$('bConf').querySelector('details');if(d)d.open=true}renderList();
     $('bRows').innerHTML=multi?socs.map(so=>`<div class="socH">${esc(socNom(so))}</div>`+bloc("Toute l'équipe",bySoc[so]||{j:z(),s:z(),m:z()},'','all')+team.filter(t=>(t.societe||'')===so).map(membre).join('')).join(''):bloc("Toute l'équipe",all,'','all')+team.map(membre).join('');
     const miss=all.m.miss+(all.s.miss>all.m.miss?all.s.miss-all.m.miss:0);
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
