@@ -352,6 +352,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .ed .edFoot{position:sticky;bottom:calc(-1*(env(safe-area-inset-bottom) + 16px));margin:0 -16px calc(-1*(env(safe-area-inset-bottom) + 16px));padding:10px 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--card);border-top:1px solid var(--line);z-index:2}
 .btv{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
 .btvb{display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;color:#fff}.btvb b{flex:1}.btvb .btn{min-height:40px;padding:6px 12px;font-size:15px}
+.btvi iframe{width:100%;height:100%;min-height:70vh;border:0;background:#fff}
 .btvi{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:8px}.btvi img{max-width:100%;height:auto;background:#fff}.btvi .sync{color:#fff}
 .scn{position:fixed;inset:0;z-index:72;background:#111;display:flex;flex-direction:column;color:#fff}
 .scnT{padding:calc(env(safe-area-inset-top) + 12px) 16px 8px;font-weight:700;font-size:18px;text-align:center}.scnT small{display:block;font-weight:400;font-size:14px;opacity:.75}
@@ -379,12 +380,12 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
   <div class="c4 cpamOnly"><label>Patients dans la voiture</label><div class="seg2" id="eNb"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></div>
   <div class="seg2" id="ePmr" hidden><button type="button" data-v="0">Non</button><button type="button" data-v="1">Oui</button></div>
   <div class="c6 priveOnly"><label for="ePrix">Prix de la course (€)</label><input id="ePrix" inputmode="decimal" placeholder="ex. 35,50"></div>
-  <div class="c6"><div class="btRow"><button type="button" class="btn" id="eRet">↩ Ajouter le retour</button><button type="button" class="btn" id="eBt">📷 Scanner le BT</button><button type="button" class="btn" id="eBtV" hidden>Voir BT</button></div><div class="sync" id="eBtS"></div><input type="file" id="eBtF" accept="image/*" hidden></div>
+  <div class="c6"><div class="btRow"><button type="button" class="btn" id="eRet">↩ Ajouter le retour</button><button type="button" class="btn" id="eBt">📷 Scanner le BT</button><button type="button" class="btn" id="eBtV" hidden>Voir BT</button></div><div class="sync" id="eBtS"></div><input type="file" id="eBtF" accept="image/*,application/pdf,.pdf" hidden></div>
   <div class="row edFoot"><button class="btn pri" type="submit">Valider</button><button class="btn" type="button" id="eCancel">Annuler</button><button class="btn del" type="button" id="eDel" hidden>Supprimer</button></div>
 </form>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="scn" id="scn" hidden><div class="scnT">Vérifiez le cadrage du BT<small>Glissez les coins si besoin</small></div><div class="scnA" id="scnA"><canvas id="scnC"></canvas><svg id="scnS"><polygon id="scnP"/></svg><i data-k="0"></i><i data-k="1"></i><i data-k="2"></i><i data-k="3"></i></div><div class="scnB"><button class="btn" type="button" id="scnR">Reprendre</button><button class="btn pri" type="button" id="scnOk">✓ Valider le scan</button></div></div>
-<div class="btv" id="btv" hidden><div class="btvb"><b id="btvT">Bon de transport</b><a class="btn" id="btvD" download="BT.pdf">Enregistrer (PDF)</a><button class="btn" type="button" id="btvX">Fermer</button></div><div class="btvi"><img id="btvI" alt="Bon de transport"><div class="sync" id="btvS"></div></div></div>
+<div class="btv" id="btv" hidden><div class="btvb"><b id="btvT">Bon de transport</b><a class="btn" id="btvD" download="BT.pdf">Enregistrer (PDF)</a><button class="btn" type="button" id="btvX">Fermer</button></div><div class="btvi"><img id="btvI" alt="Bon de transport"><iframe id="btvF" title="Bon de transport (PDF)" hidden></iframe><div class="sync" id="btvS"></div></div></div>
 </div>
 <script src="config.js"></script>
 <script src="supabase.min.js"></script>
@@ -480,7 +481,7 @@ async function flushBt(){
   if(btBusy||!sb||!me||!navigator.onLine)return;btBusy=true;
   for(const op of btQ()){
     try{let r;
-      if(op.t==='up'){const b=await idb.get(op.path);if(b)r=await sb.storage.from('bt').upload(op.path,b,{upsert:true,contentType:'image/jpeg'})}
+      if(op.t==='up'){const b=await idb.get(op.path);if(b)r=await sb.storage.from('bt').upload(op.path,b,{upsert:true,contentType:op.path.endsWith('.pdf')?'application/pdf':'image/jpeg'})}
       else r=await sb.storage.from('bt').remove([op.path]);
       if(r&&r.error)continue;
       if(op.t==='up')await idb.del(op.path);
@@ -496,25 +497,32 @@ async function compressBt(file){
   try{const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){let g=.299*a[i]+.587*a[i+1]+.114*a[i+2];g=Math.max(0,Math.min(255,(g-128)*1.2+140));a[i]=a[i+1]=a[i+2]=g}x.putImageData(d,0,0)}catch(e){}
   return await new Promise(r=>c.toBlob(r,'image/jpeg',.6));
 }
-const btPath=(uid,id)=>uid+'/'+id+'.jpg';
+const btPath=(uid,id,ext)=>uid+'/'+id+'.'+(ext||'jpg');
+const estPdf=p=>/\.pdf$/i.test(p||'');
 let btvUrl='';
 async function showBt(path,title){
-  $('btv').hidden=false;$('btvT').textContent=title||'Bon de transport';$('btvI').removeAttribute('src');$('btvS').textContent='Chargement…';
+  $('btv').hidden=false;$('btvT').textContent=title||'Bon de transport';$('btvI').removeAttribute('src');$('btvI').hidden=false;$('btvF').hidden=true;$('btvF').removeAttribute('src');$('btvS').textContent='Chargement…';
   if(btvUrl)URL.revokeObjectURL(btvUrl);btvUrl='';
   let b=(editing&&editing.btBlob&&editing.c.bt===path)?editing.btBlob:await idb.get(path);
   if(!b){try{const r=await sb.storage.from('bt').download(path);if(r.error)throw r.error;b=r.data}catch(e){$('btvS').textContent='BT introuvable : il a peut-être été supprimé (plus de 2 mois), ou n’est pas encore envoyé depuis le téléphone du chauffeur.';return}}
+  if(estPdf(path)){b=new Blob([b],{type:'application/pdf'});btvUrl=URL.createObjectURL(b);$('btvI').hidden=true;$('btvF').hidden=false;$('btvF').src=btvUrl;$('btvS').textContent='';
+    $('btvD').href=btvUrl;$('btvD').download=(title||'BT').replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf';$('btvD').target='_blank';return}
+  $('btvD').removeAttribute('target');
   btvUrl=URL.createObjectURL(b);$('btvI').src=btvUrl;$('btvS').textContent='';$('btvD').removeAttribute('href');
   try{const pu=URL.createObjectURL(await btPdf(b));$('btvD').href=pu;$('btvD').download=(title||'BT').replace(/[\\/:*?"<>|]/g,'').trim()+'.pdf'}catch(e){$('btvD').href=btvUrl;$('btvD').download='BT.jpg'}
 }
 $('btvX').addEventListener('click',()=>{$('btv').hidden=true});
 $('btvI').addEventListener('error',()=>{if($('btvI').getAttribute('src'))$('btvS').textContent='Photo illisible.'});
 function btStat(){if(!editing)return;const c=editing.c;$('eBtV').hidden=!c.bt;$('eBt').textContent=c.bt?'📷 Reprendre BT':'📷 Scanner le BT';
-  $('eBtS').textContent=editing.btBlob?'✓ BT pris ('+Math.round(editing.btBlob.size/1024)+' Ko), envoyé quand vous validez.':c.bt?(btQ().some(x=>x.path===c.bt&&x.t==='up')?'BT en attente d’envoi (pas de réseau).':'✓ BT enregistré.'):''}
+  $('eBtS').textContent=editing.btBlob?(estPdf(c.bt)?'✓ BT PDF ajouté (':'✓ BT pris (')+Math.round(editing.btBlob.size/1024)+' Ko), envoyé quand vous validez.':c.bt?(btQ().some(x=>x.path===c.bt&&x.t==='up')?'BT en attente d’envoi (pas de réseau).':'✓ BT enregistré.'):''}
 $('eBt').addEventListener('click',()=>$('eBtF').click());
 $('eBtF').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!editing)return;
+  if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){
+    if(f.size>5*1024*1024){$('eBtS').textContent='PDF trop lourd (plus de 5 Mo) : prenez plutôt une photo du BT.';return}
+    setBtBlob(f,'pdf');return}
   $('eBtS').textContent='Préparation du scan…';
   try{await openScan(f)}catch(err){try{const b=await compressBt(f);setBtBlob(b)}catch(e2){$('eBtS').textContent='Photo illisible, réessayez.'}}});
-function setBtBlob(b){if(!editing)return;editing.btBlob=b;editing.c.bt=btPath(me.id,editing.c.id);touched=true;btStat()}
+function setBtBlob(b,ext){if(!editing)return;if(editing.ancienBt===undefined)editing.ancienBt=editing.c.bt||'';editing.btBlob=b;editing.c.bt=btPath(me.id,editing.c.id,ext);touched=true;btStat()}
 /* ----- mode scan : détection de la feuille, redressement, effet scan ----- */
 async function loadSrc(file){let img;try{img=await createImageBitmap(file)}catch(e){img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
   const W=img.width,H=img.height,k=Math.min(1,3200/Math.max(W,H));const c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(H*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
@@ -956,7 +964,7 @@ async function exportMois(ym){
     let nb=0,nbKo=0;
     for(const {D,c} of bts){const nom=safe((prof[D.uid]||{}).nom);
       try{const r=await sb.storage.from('bt').download(c.bt);if(r.error)throw r.error;
-        dir(D.uid).folder(nom).folder('BT').file(D.date+' '+(c.hd||'').replace(':','h')+' '+safe(c.client||'client')+' '+c.id.slice(0,4)+'.pdf',await (await btPdf(r.data)).arrayBuffer());nb++}catch(e){nbKo++}
+        dir(D.uid).folder(nom).folder('BT').file(D.date+' '+(c.hd||'').replace(':','h')+' '+safe(c.client||'client')+' '+c.id.slice(0,4)+'.pdf',estPdf(c.bt)?await r.data.arrayBuffer():await (await btPdf(r.data)).arrayBuffer());nb++}catch(e){nbKo++}
       if((nb+nbKo)%5===0)$('expStat').textContent='Ajout des BT… '+(nb+nbKo)+'/'+bts.length}
     if(T){const L=[(multi?'Société;':'')+'Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;PMR;Montant estimé (€)'];const totaux={};
       for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date,D.uid);const sn=socNom((prof[D.uid]||{}).societe),tk=multi?sn+' · '+nom:nom;totaux[tk]=(totaux[tk]||0)+(v||0);if(multi)totaux['Total '+sn]=(totaux['Total '+sn]||0)+(v||0);
@@ -1024,7 +1032,8 @@ $('ed').addEventListener('submit',e=>{
   const c=editing.c,veutRet=retApres;retApres=false;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;delete c._from;delete c._alts;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
-  const blob=editing.btBlob;
+  const blob=editing.btBlob,ancien=editing.ancienBt;
+  if(blob&&ancien&&ancien!==c.bt&&ancien.startsWith(me.id+'/')){idb.del(ancien);setBtQ(btQ().filter(x=>x.path!==ancien));queueBt({t:'rm',path:ancien})}
   if(blob){idb.set(c.bt,blob).then(()=>queueBt({t:'up',path:c.bt})).catch(()=>{$('sync').textContent='Photo du BT non enregistrée : reprenez-la.'})}
   pushCourse(c);renderList();closeEd();toast(blob?'Course et BT enregistrés':'Course enregistrée');
   if(veutRet){const r={client:c.client,ld:c.la,la:c.ld,km:c.km,veh:c.veh,type:c.type,nb:c.nb,prix:c.type==='prive'?c.prix:''};
