@@ -163,7 +163,20 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .plist{margin-top:8px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px}
 .plist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}.plist div:first-child{border-top:0}
 .plist small{color:var(--mute)}.plist button{border:0;background:transparent;color:#dc2626;font-size:20px;min-width:40px;min-height:36px}
+.hist{display:grid;gap:8px;margin-top:10px}
+.hist details{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.hist summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.hist summary::-webkit-details-marker{display:none}
+.hist summary b{font-size:16px}.hist summary strong{color:var(--ok,#15803d);font-size:17px;text-align:right}
+.hist summary small{color:var(--mute);font-size:13px;grid-column:1/-1}
+.hist details[open] summary{border-bottom:1px solid var(--line)}
+.hist .hs{font-weight:800;font-size:14px;padding:10px 14px 4px;color:var(--mute)}
+.hist .hl{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:8px 14px;border-top:1px solid var(--line)}
+.hist .hl:first-of-type{border-top:0}.hist .hl span{font-weight:600}.hist .hl strong{text-align:right}.hist .hl small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.hist .cur{color:var(--pen);font-weight:700;font-size:12px;margin-left:6px}
 .cfl{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px;background:var(--card);display:grid;gap:10px}.cfl.ok{color:var(--mute);font-weight:600}
+.cfd summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}.cfd summary::-webkit-details-marker{display:none}
+.cfd .cfv{color:var(--pen);font-weight:700;white-space:nowrap}.cfd[open] .cfv{display:none}
 .cfi{display:grid;grid-template-columns:12px 1fr;gap:4px 10px;align-items:start;border-top:1px solid var(--line);padding-top:10px}.cfi .w{font-size:14px;color:var(--mute)}
 .cfi .dot{width:12px;height:12px;border-radius:50%;margin-top:5px;background:#dc2626}.cfi.o .dot{background:#f59e0b}
 .cfb{grid-column:2;display:flex;gap:8px;flex-wrap:wrap}.cfb .btn{min-height:38px;padding:4px 12px;font-size:15px}
@@ -194,6 +207,12 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
       <div id="bConf"></div>
       <div id="bRows" class="drvs"></div>
       <div class="sync" id="bTot"></div>
+    </div>
+    <div class="card boss">
+      <h2>Historique des semaines</h2>
+      <div class="sync">Le total de chaque semaine passée, et le détail par chauffeur. Touchez une semaine pour la déplier.</div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="button" id="hLoad">Afficher les 8 dernières semaines</button></div>
+      <div id="hRows" class="hist"></div>
     </div>
     <div class="card boss">
       <h2>Export du mois</h2>
@@ -794,6 +813,8 @@ $('tSave').addEventListener('click',async()=>{const d={};for(const k of TF){cons
 let team=[];
 let bossRun=0;
 const ymd=dt=>dt.getFullYear()+'-'+pad2(dt.getMonth()+1)+'-'+pad2(dt.getDate());
+/* Supabase renvoie au plus 1000 lignes par requête : on charge par paquets de 1000 */
+async function toutes(mk,cles=['id']){let out=[];for(let i=0;;i+=1000){let q=mk();for(const k of cles)q=q.order(k);const r=await q.range(i,i+999);if(r.error)return r;out=out.concat(r.data||[]);if(!r.data||r.data.length<1000)return{data:out,error:null};if(i>200000)return{data:out,error:null}}}
 function periodes(date){const [y,m,d]=date.split('-').map(Number);const dt=new Date(y,m-1,d);const w=(dt.getDay()+6)%7;
   const ws=new Date(y,m-1,d-w),we=new Date(y,m-1,d-w+6),ms=new Date(y,m-1,1),me_=new Date(y,m,0);
   return{ws:ymd(ws),we:ymd(we),ms:ymd(ms),me:ymd(me_),from:ymd(ws<ms?ws:ms),to:ymd(we>me_?we:me_),
@@ -842,14 +863,17 @@ function calcConfl(items,date){/* items: [{uid,c}] d'un même jour */
   return{date,map,list,items}}
 function conflHtml(){const L=confl.list,nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?';
   if(!L.length)return '<div class="cfl ok">✓ Aucun doublon ni chevauchement ce jour</div>';
-  return '<div class="cfl"><b>⚠️ '+L.length+' alerte'+(L.length>1?'s':'')+' ce jour (doublons, chevauchements)</b>'+L.map(x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
+  const ligne=x=>x=>`<div class="cfi ${x.lvl}"><span class="dot"></span><div><div><b>${esc(x.a.c.client||'Client ?')}</b>${x.a.uid!==x.b.uid&&!memeNom(x.a.c.client,x.b.c.client)?'':''}${x.a.uid===x.b.uid?' / '+esc(x.b.c.client||'?'):''}</div>
     <div class="w">${esc(nom(x.a.uid))} ${esc(hh(x.a.c))}${x.a.uid===x.b.uid?' et '+esc(hh(x.b.c)):' ↔ '+esc(nom(x.b.uid))+' '+esc(hh(x.b.c))}</div><div class="w">${esc(x.why)}</div></div>
-    <div class="cfb"><button class="btn" data-u="${esc(x.a.uid)}">${esc(nom(x.a.uid))}</button>${x.a.uid!==x.b.uid?`<button class="btn" data-u="${esc(x.b.uid)}">${esc(nom(x.b.uid))}</button>`:''}</div></div>`).join('')+'</div>'}
+    <div class="cfb"><button class="btn" data-u="${esc(x.a.uid)}">${esc(nom(x.a.uid))}</button>${x.a.uid!==x.b.uid?`<button class="btn" data-u="${esc(x.b.uid)}">${esc(nom(x.b.uid))}</button>`:''}</div></div>`;
+  const titre='⚠️ '+L.length+' alerte'+(L.length>1?'s':'')+' ce jour (doublons, chevauchements)';
+  if(L.length<=3)return '<div class="cfl"><b>'+titre+'</b>'+L.map(ligne).join('')+'</div>';
+  return '<details class="cfl cfd"><summary><b>'+titre+'</b><span class="cfv">Voir</span></summary>'+L.map(ligne).join('')+'</details>'}
 /* ---------- patients connus : correction des noms dictés ---------- */
 let PAT=LS.get('fr:pat')||[];
 const pkey=t=>phon(toks(t).join(''));
 const partsNom=t=>String(t||'').split(/\s*(?:&|\+|,|\/|\bet\b)\s*/i).map(x=>x.trim()).filter(Boolean);
-async function loadPatients(){if(!sb||!me)return;try{const{data,error}=await sb.from('patients').select('nom,nb,societe').order('nb',{ascending:false}).limit(3000);if(error)throw error;
+async function loadPatients(){if(!sb||!me)return;try{const{data:d0,error}=await toutes(()=>sb.from('patients').select('id,nom,nb,societe'));const data=(d0||[]).sort((a,b)=>(b.nb||0)-(a.nb||0));if(error)throw error;
   PAT=(data||[]).filter(x=>!me.societe||!x.societe||x.societe===me.societe);LS.set('fr:pat',PAT);if(me.role==='patron')renderPat()}catch(e){}}
 function matchUn(raw){/* -> {exact, best, alts} */
   const k=pkey(raw),tk=toks(raw).join(' ');if(!k||!PAT.length)return null;const sc=[];
@@ -895,7 +919,7 @@ async function loadBoss(){
   const run=++bossRun;
   try{
     const date=day.date,P=periodes(date);
-    const[p,c,k]=await Promise.all([sb.from('profils').select('*').order('nom'),sb.from('courses').select('*').gte('jour',P.from).lte('jour',P.to).limit(20000),sb.from('config').select('code').maybeSingle()]);
+    const[p,c,k]=await Promise.all([sb.from('profils').select('*').order('nom'),toutes(()=>sb.from('courses').select('*').gte('jour',P.from).lte('jour',P.to)),sb.from('config').select('code').maybeSingle()]);
     if(p.error)throw p.error;if(c.error)throw c.error;if(run!==bossRun)return;
     team=p.data;if(k.data)$('bCode').textContent=k.data.code;if(T){if(!$('tParis').querySelector('input'))renderParis();tarifsSummary()}
     const z=()=>({n:0,km:0,ca:0,miss:0});const per={},all={j:z(),s:z(),m:z()},bySoc={};
@@ -916,6 +940,33 @@ async function loadBoss(){
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
   }catch(e){if(run===bossRun)$('bRows').innerHTML='<div class="sync">Hors ligne : chiffres indisponibles pour le moment.</div>'}
 }
+/* ---------- historique des semaines (lecture seule) ---------- */
+let histN=0,histRun=0;
+async function loadHisto(plus){
+  if(!sb||!me||me.role!=='patron')return;const run=++histRun;histN=plus?histN+8:8;
+  $('hLoad').disabled=true;$('hLoad').textContent='Chargement…';
+  try{
+    const P0=periodes(today()),[y,m,d]=P0.ws.split('-').map(Number);
+    const debut=ymd(new Date(y,m-1,d-7*(histN-1)));
+    const[p,c]=await Promise.all([sb.from('profils').select('*').order('nom'),toutes(()=>sb.from('courses').select('*').gte('jour',debut).lte('jour',P0.we))]);
+    if(p.error)throw p.error;if(c.error)throw c.error;if(run!==histRun)return;
+    team=p.data;const nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?',socOf=u=>(team.find(t=>t.id===u)||{}).societe||'';
+    const socs=[...new Set(team.map(t=>t.societe||''))].sort((a,b)=>(a===me.societe?-1:b===me.societe?1:a.localeCompare(b))),multi=socs.length>1;
+    const byDay={};for(const r of c.data||[]){const k=r.user_id+'|'+r.jour;(byDay[k]=byDay[k]||{uid:r.user_id,date:r.jour,l:[]}).l.push(fromRow(r))}
+    const W={};
+    for(const D of Object.values(byDay)){const ws=periodes(D.date).ws;const w=W[ws]||(W[ws]={tot:{},per:{}});const r=caJour(D.l,D.date,D.uid),km=D.l.reduce((s2,x)=>s2+num(x.km),0),so=socOf(D.uid);
+      const add=o=>{o.n=(o.n||0)+D.l.length;o.km=(o.km||0)+km;o.ca=(o.ca||0)+r.s;o.miss=(o.miss||0)+r.miss};add(w.tot[so]=w.tot[so]||{});add(w.per[D.uid]=w.per[D.uid]||{})}
+    const money=o=>T?eur(Math.round((o.ca||0)*100)/100)+(o.miss?' *':''):'–',det=o=>(o.n||0)+' course'+((o.n||0)>1?'s':'')+' · '+Math.round(o.km||0).toLocaleString('fr-FR')+' km';
+    const semaines=[];for(let i=0;i<histN;i++)semaines.push(ymd(new Date(y,m-1,d-7*i)));
+    $('hRows').innerHTML=semaines.map((ws,i)=>{const w=W[ws]||{tot:{},per:{}},lab=periodes(ws).lw;
+      const tg=Object.values(w.tot).reduce((a,o)=>({n:a.n+(o.n||0),km:a.km+(o.km||0),ca:a.ca+(o.ca||0),miss:a.miss+(o.miss||0)}),{n:0,km:0,ca:0,miss:0});
+      const lignes=so=>team.filter(t=>!multi||(t.societe||'')===so).filter(t=>w.per[t.id]).sort((a,b)=>(w.per[b.id].ca||0)-(w.per[a.id].ca||0)).map(t=>`<div class="hl"><span>${esc(t.nom||'Sans nom')}</span><strong>${esc(money(w.per[t.id]))}</strong><small>${esc(det(w.per[t.id]))}</small></div>`).join('')||'<div class="hl"><small>Aucune course</small></div>';
+      const corps=multi?socs.map(so=>`<div class="hs">${esc(socNom(so))} · ${esc(money(w.tot[so]||{}))}</div>`+lignes(so)).join(''):lignes('');
+      return `<details${i===1?' open':''}><summary><b>${esc(lab)}${i===0?'<span class="cur">en cours</span>':''}</b><strong>${esc(money(tg))}</strong><small>${esc(det(tg))}</small></summary>${corps}</details>`}).join('');
+    $('hLoad').textContent='Afficher 8 semaines de plus';
+  }catch(e){if(run===histRun){$('hRows').innerHTML='<div class="sync">Hors ligne : historique indisponible pour le moment.</div>';$('hLoad').textContent='Réessayer';histN=Math.max(0,histN-8)}}
+  $('hLoad').disabled=false}
+$('hLoad').addEventListener('click',()=>loadHisto(histN>0&&$('hRows').children.length>0));
 const APP_URL='https://mickael-taxi.github.io/Feuille-de-route/';
 function msgNew(){const c=$('bCode').textContent.trim();return 'Bonjour, voici l’appli Feuille de route : '+APP_URL+'\n\nOuvre le lien avec Safari, appuie sur Partager puis « Sur l’écran d’accueil ». Crée ton compte avec ton e-mail et le code entreprise : '+(c&&c!=='…'?c:'(demande-le au régulateur)')}
 $('bLink').addEventListener('focus',e=>e.target.select());
@@ -931,7 +982,7 @@ $('bBack').addEventListener('click',()=>{view=me;loadDay(day.date)});
 async function fetchMois(ym){
   const [Y,Mo]=(ym||day.date).split('-');const last=new Date(+Y,+Mo,0).getDate();
   const from=Y+'-'+Mo+'-01',to=Y+'-'+Mo+'-'+pad2(last);
-  const[p,c,f]=await Promise.all([sb.from('profils').select('*'),sb.from('courses').select('*').gte('jour',from).lte('jour',to).limit(10000),sb.from('feuilles').select('*').gte('jour',from).lte('jour',to).limit(5000)]);
+  const[p,c,f]=await Promise.all([sb.from('profils').select('*'),toutes(()=>sb.from('courses').select('*').gte('jour',from).lte('jour',to)),toutes(()=>sb.from('feuilles').select('*').gte('jour',from).lte('jour',to),['user_id','jour'])]);
   if(p.error||c.error||f.error)throw(p.error||c.error||f.error);
   const prof={};for(const x of p.data)prof[x.id]=x;
   const days={};
@@ -966,10 +1017,10 @@ async function exportMois(ym){
       try{const r=await sb.storage.from('bt').download(c.bt);if(r.error)throw r.error;
         dir(D.uid).folder(nom).folder('BT').file(D.date+' '+(c.hd||'').replace(':','h')+' '+safe(c.client||'client')+' '+c.id.slice(0,4)+'.pdf',estPdf(c.bt)?await r.data.arrayBuffer():await (await btPdf(r.data)).arrayBuffer());nb++}catch(e){nbKo++}
       if((nb+nbKo)%5===0)$('expStat').textContent='Ajout des BT… '+(nb+nbKo)+'/'+bts.length}
-    if(T){const L=[(multi?'Société;':'')+'Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;PMR;Montant estimé (€)'];const totaux={};
+    if(T){const L=[(multi?'Société;':'')+'Chauffeur;Date;Client;Départ;Lieu départ;Arrivée;Lieu arrivée;Km;Type;Patients;Montant estimé (€)'];const totaux={};
       for(const k of keys){const D=days[k],nom=safe((prof[D.uid]||{}).nom);for(const c of [...D.courses].sort((a,b)=>(a.hd||'').localeCompare(b.hd||''))){const v=caCourse(c,D.date,D.uid);const sn=socNom((prof[D.uid]||{}).societe),tk=multi?sn+' · '+nom:nom;totaux[tk]=(totaux[tk]||0)+(v||0);if(multi)totaux['Total '+sn]=(totaux['Total '+sn]||0)+(v||0);
-        L.push([...(multi?[sn]:[]),nom,D.date,c.client,c.hd,c.ld,c.ha,c.la,c.km,c.type==='prive'?'Privée':'CPAM',c.nb||1,c.pmr?'Oui':'Non',v==null?'':String(v).replace('.',',')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(';'))}}
-      L.push('');L.push('"Total par chauffeur"');for(const[n,v] of Object.entries(totaux))L.push('"'+n+'";;;;;;;;;;;'+(multi?';':'')+'"'+String(Math.round(v*100)/100).replace('.',',')+'"');
+        L.push([...(multi?[sn]:[]),nom,D.date,c.client,c.hd,c.ld,c.ha,c.la,c.km,c.type==='prive'?'Privée':'CPAM',c.nb||1,v==null?'':String(v).replace('.',',')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(';'))}}
+      L.push('');L.push('"Total par chauffeur"');for(const[n,v] of Object.entries(totaux))L.push('"'+n+'";;;;;;;;;;'+(multi?';':'')+'"'+String(Math.round(v*100)/100).replace('.',',')+'"');
       root.file("Chiffre d'affaires "+Y+'-'+Mo+'.csv','\ufeff'+L.join('\r\n'))}
     const blob=await zip.generateAsync({type:'blob'});
     const name='Feuilles de route '+Y+'-'+Mo+'.zip';
