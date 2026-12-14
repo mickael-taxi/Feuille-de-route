@@ -182,6 +182,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .cfb{grid-column:2;display:flex;gap:8px;flex-wrap:wrap}.cfb .btn{min-height:38px;padding:4px 12px;font-size:15px}
 .cfn{color:#dc2626;font-weight:800;margin-left:auto;margin-right:8px;white-space:nowrap}
 .sw.cfr .cr{border:2px solid #dc2626;background:color-mix(in srgb,#dc2626 7%,var(--card))}.sw.cfo .cr{border:2px solid #f59e0b;background:color-mix(in srgb,#f59e0b 8%,var(--card))}
+.mdf{grid-column:1/-1;font-size:13px;color:var(--mute);margin-top:4px;font-style:italic}
 .cfx{grid-column:1/-1;font-size:14px;font-weight:600;color:#b91c1c;margin-top:6px}.sw.cfo .cfx{color:#b45309}
 .drv .dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .drv .dh b{font-size:17px}
@@ -426,6 +427,8 @@ let view=null;          // profil affiché (moi ou un chauffeur pour le patron)
 let day=null;           // {date,debut,fin,courses:[]}
 let editing=null,pending=[];
 const ro=()=>view&&me&&view.id!==me.id;
+const corrige=()=>ro()&&me&&me.role==='patron';  /* patron qui corrige la feuille d'un chauffeur */
+const bloque=()=>ro()&&!corrige();                 /* lecture seule stricte */
 const isPatron=()=>!!(me&&me.role==='patron');
 const K=s=>'fr:'+me.id+':'+s;
 
@@ -640,7 +643,7 @@ async function btPdf(blob){const url=await new Promise((res,rej)=>{const f=new F
   const k=Math.min((PW-2*m)/im.width,(PH-2*m)/im.height),w=im.width*k,h=im.height*k;doc.addImage(url,'JPEG',(PW-w)/2,(PH-h)/2,w,h);return doc.output('blob')}
 $('eBtV').addEventListener('click',()=>{if(editing&&editing.c.bt)showBt(editing.c.bt,'BT '+(editing.c.client||''))});
 function status(){
-  if(ro()){$('sync').textContent='Lecture seule';return}
+  if(bloque()){$('sync').textContent='Lecture seule';return}
   const n=ops().length;
   $('sync').innerHTML=n?'<span style="color:var(--rec)">'+n+' modification(s) en attente de connexion</span> · gardées sur ce téléphone':'<span style="color:var(--ok)">✓</span> Tout est sauvegardé en ligne';
 }
@@ -655,7 +658,7 @@ function cacheKey(date){return 'fr:'+view.id+':day:'+date}
 async function loadDay(date){
   day=LS.get(cacheKey(date))||blankDay(date);renderAll();
   if(!sb)return;
-  if(!ro())await flush();
+  await flush();
   try{
     const[c,f]=await Promise.all([sb.from('courses').select('*').eq('user_id',view.id).eq('jour',date),sb.from('feuilles').select('*').eq('user_id',view.id).eq('jour',date).maybeSingle()]);
     if(c.error)throw c.error;
@@ -669,10 +672,10 @@ async function loadDay(date){
     LS.set(cacheKey(date),day);renderAll();
   }catch(e){$('sync').textContent='Hors ligne : affichage de la copie du téléphone'}
 }
-const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh,type:r.type||'cpam',nb:r.nb_patients||1,pmr:!!r.pmr,prix:r.prix||'',bt:r.bt||''});
+const fromRow=r=>({id:r.id,client:r.client,hd:r.hd,ld:r.ld,ha:r.ha,la:r.la,km:r.km,veh:r.veh,type:r.type||'cpam',nb:r.nb_patients||1,pmr:!!r.pmr,prix:r.prix||'',bt:r.bt||'',modif_par:r.modif_par||'',modif_le:r.modif_le||''});
 function saveLocal(){LS.set(cacheKey(day.date),day)}
-function pushCourse(c){saveLocal();queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:me.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,type:c.type||'cpam',nb_patients:+c.nb||1,pmr:!!c.pmr,prix:c.prix||'',bt:c.bt||null,updated_at:new Date().toISOString()}})}
-function pushFeuille(){saveLocal();queue({t:'feuille',key:'f'+day.date,d:{user_id:me.id,jour:day.date,debut:day.debut,fin:day.fin,updated_at:new Date().toISOString()}})}
+function pushCourse(c){saveLocal();if(corrige()){c.modif_par=me.nom||'Patron';c.modif_le=new Date().toISOString()}queue({t:'course',key:'c'+c.id,d:{id:c.id,user_id:view.id,jour:day.date,client:c.client,hd:c.hd,ld:c.ld,ha:c.ha,la:c.la,km:c.km,veh:c.veh,type:c.type||'cpam',nb_patients:+c.nb||1,pmr:!!c.pmr,prix:c.prix||'',bt:c.bt||null,updated_at:new Date().toISOString()}})}
+function pushFeuille(){saveLocal();queue({t:'feuille',key:'f'+day.date,d:{user_id:view.id,jour:day.date,debut:day.debut,fin:day.fin,updated_at:new Date().toISOString()}})}
 function pushProfil(){LS.set(K('me'),me);queue({t:'profil',key:'p',d:{nom:me.nom,vehicule:me.vehicule,signature:me.signature}})}
 
 /* ---------- rendu ---------- */
@@ -691,10 +694,10 @@ function renderAll(){
   $('fDate').value=day.date;const[l1,l2]=dayLabel(day.date);$('dLong').textContent=l1;$('dSub').textContent=l2;
   $('fChauf').value=me.nom||'';$('fVeh').value=me.vehicule||'';
   $('fDeb').value=day.debut;$('fFin').value=day.fin;
-  for(const id of['fDeb','fFin'])$(id).disabled=r;
-  $('dock').hidden=r;
-  $('viewBar').hidden=!r;$('viewTxt').textContent=r?'Feuille de '+(view.nom||'chauffeur')+' · lecture seule':'';
-  if(r&&editing){closeEdNow()}
+  for(const id of['fDeb','fFin'])$(id).disabled=bloque();
+  $('dock').hidden=bloque();
+  $('viewBar').hidden=!r;$('viewTxt').textContent=r?'Feuille de '+(view.nom||'chauffeur')+(corrige()?' · vous pouvez la corriger':' · lecture seule'):'';
+  if(bloque()&&editing){closeEdNow()}
   renderList();status();
 }
 function renderList(){
@@ -702,20 +705,20 @@ function renderList(){
   const km=cs.reduce((s,c)=>s+(parseFloat(String(c.km).replace(',','.'))||0),0);
   $('sN').textContent=cs.length;$('sK').textContent=km.toLocaleString('fr-FR');
   const d0=day.debut||autoDeb(),d1=day.fin||autoFin();$('sH').textContent=d0&&d1?d0.replace(':','h')+'–'+d1.replace(':','h'):'–';
-  $('tot').textContent=ro()?'Lecture seule':'';
+  $('tot').textContent=bloque()?'Lecture seule':corrige()?'Mode correction':'';
   let cmap={};if(isPatron()&&view){const others=confl.date===day.date?confl.items.filter(x=>x.uid!==view.id):[];cmap=calcConfl(others.concat(day.courses.map(c=>({uid:view.id,c}))),day.date).map}
   const cf=c=>cmap[c.id]||null;
   $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw${cf(c)?' cf'+(cf(c).some(x=>x.lvl==='r')?'r':'o'):''}" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div>${cf(c)?'<div class="cfx">'+cf(c).map(x=>'⚠️ '+esc(x.txt)).join('<br>')+'</div>':''}</button></div>`).join('')
-    :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.':'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
-  $('swHint').hidden=!cs.length||ro();
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div>${c.modif_par?'<div class="mdf">✎ Modifié par '+esc(c.modif_par)+(c.modif_le?' · '+new Date(c.modif_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(' ',' à '):'')+'</div>':''}${cf(c)?'<div class="cfx">'+cf(c).map(x=>'⚠️ '+esc(x.txt)).join('<br>')+'</div>':''}</button></div>`).join('')
+    :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.'+(corrige()?' Vous pouvez ajouter une course avec « + Manuel ».':''):'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
+  $('swHint').hidden=!cs.length||bloque();
   if(isPatron()&&T){const r=caJour(cs,day.date,view.id);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
   $('fDeb').placeholder=autoDeb();$('fFin').placeholder=autoFin();
 }
 $('list').addEventListener('click',e=>{
-  if(ro()){const b=e.target.closest('.cr');const c=b&&day.courses.find(x=>x.id===b.dataset.id);if(c&&c.bt)showBt(c.bt,'BT '+(c.client||'')+' '+day.date);else if(c)toast('Pas de BT pour cette course');return}
+  if(bloque()){const b=e.target.closest('.cr');const c=b&&day.courses.find(x=>x.id===b.dataset.id);if(c&&c.bt)showBt(c.bt,'BT '+(c.client||'')+' '+day.date);else if(c)toast('Pas de BT pour cette course');return}
   const d=e.target.closest('[data-del]');if(d){delCourse(d.dataset.del);toast('Course supprimée');return}
   const b=e.target.closest('.cr');if(!b)return;
   if(swiped){swiped=false;return}
@@ -723,7 +726,7 @@ $('list').addEventListener('click',e=>{
   const c=day.courses.find(x=>x.id===b.dataset.id);if(c)openEd(c,true)});
 /* glisser vers la gauche pour supprimer */
 let sx=0,sy=0,scard=null,swiped=false;
-$('list').addEventListener('pointerdown',e=>{if(ro())return;const c=e.target.closest('.cr');if(!c)return;scard=c;sx=e.clientX;sy=e.clientY;swiped=false});
+$('list').addEventListener('pointerdown',e=>{if(bloque())return;const c=e.target.closest('.cr');if(!c)return;scard=c;sx=e.clientX;sy=e.clientY;swiped=false});
 $('list').addEventListener('pointermove',e=>{if(!scard)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>10){scard.style.transform='';scard=null;return}
   if(!swiped&&Math.abs(dx)<=10)return;if(!swiped){swiped=true;scard.style.transition='none';scard.parentNode.classList.add('on')}const base=scard.dataset.open==='1'?-110:0;const x=Math.max(-130,Math.min(0,base+dx));scard.style.transform='translateX('+x+'px)'});
 const swEnd=e=>{if(!scard)return;const c=scard;scard=null;if(!swiped)return;c.style.transition='';const m=/-?\d+/.exec(c.style.transform||'');const x=m?+m[0]:0;
@@ -739,7 +742,7 @@ $('dPrev').addEventListener('click',()=>shiftDay(-1));$('dNext').addEventListene
 /* onglets */
 function showTab(t){for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
   for(const s of['Feuille','Equipe','Reglages'])$('tab'+s).hidden=s!==t;
-  $('dock').hidden=t!=='Feuille'||ro();window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30);if(t==='Equipe'&&me&&me.role==='patron')loadBoss()}
+  $('dock').hidden=t!=='Feuille'||bloque();window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30);if(t==='Equipe'&&me&&me.role==='patron')loadBoss()}
 for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.addEventListener('click',()=>showTab(b.dataset.tab));
 /* thème */
 let thMode=LS.get('fr:theme')||'auto';
@@ -1079,7 +1082,7 @@ function closeEd(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;if(pe
 $('scrim').addEventListener('click',()=>closeEd());
 function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':'';$('edT').textContent=editing?(editing.existing?'Modifier la course':'Vérifier la course'+(pending.length?' ('+pending.length+' à suivre)':'')):''}
 $('ed').addEventListener('submit',e=>{
-  e.preventDefault();if(!editing||ro())return;
+  e.preventDefault();if(!editing||bloque())return;
   const c=editing.c,veutRet=retApres;retApres=false;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;delete c._from;delete c._alts;
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
@@ -1093,7 +1096,7 @@ $('ed').addEventListener('submit',e=>{
 /* ---------- bouton « Ajouter le retour » dans la fiche ---------- */
 let retApres=false;
 function closeEdNow0(){editing=null;$('ed').hidden=true;$('scrim').hidden=true}
-$('eRet').addEventListener('click',()=>{if(!editing||ro())return;retApres=true;$('ed').requestSubmit?$('ed').requestSubmit():$('ed').dispatchEvent(new Event('submit',{cancelable:true}))});
+$('eRet').addEventListener('click',()=>{if(!editing||bloque())return;retApres=true;$('ed').requestSubmit?$('ed').requestSubmit():$('ed').dispatchEvent(new Event('submit',{cancelable:true}))});
 $('eCancel').addEventListener('click',closeEd);
 let delArm=0;
 $('eDel').addEventListener('click',()=>{
