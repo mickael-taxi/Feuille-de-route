@@ -2,7 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}</style>
+<script>["gesturestart","gesturechange"].forEach(e=>document.addEventListener(e,x=>x.preventDefault(),{passive:false}));document.addEventListener("touchmove",x=>{if(x.touches&&x.touches.length>1)x.preventDefault()},{passive:false});</script>
 <title>Trajeo</title>
 <meta name="theme-color" content="#0f1d4a">
 <link rel="manifest" href="manifest.webmanifest">
