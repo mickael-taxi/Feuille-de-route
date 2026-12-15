@@ -257,6 +257,14 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
       <div class="sync" id="tStat"></div>
     </div>
     <div class="card boss" data-sec="pat">
+      <h2>Courses d’un patient</h2>
+      <div class="sync">Retrouvez toutes les courses d’un patient, tous chauffeurs confondus.</div>
+      <input id="rqNom" type="search" placeholder="Nom du patient (ex. Sirard)" autocomplete="off" style="margin-top:10px">
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:nowrap"><select id="rqPer" aria-label="Période" style="flex:1"><option value="m">Ce mois</option><option value="m1">Mois dernier</option><option value="3">3 mois</option><option value="12">12 mois</option></select><button class="btn pri" id="rqGo" type="button" style="flex:1">Rechercher</button></div>
+      <div class="sync" id="rqStat" aria-live="polite"></div>
+      <div id="rqRes" class="rqres"></div>
+    </div>
+    <div class="card boss" data-sec="pat">
       <h2>Patients connus <span id="pCount" class="sync" style="font-weight:400"></span></h2>
       <div class="sync">Cette liste sert à corriger les noms mal compris à la dictée. Elle se remplit toute seule avec les courses enregistrées. Vous pouvez aussi coller une liste ou un planning WhatsApp.</div>
       <textarea id="pPaste" rows="4" placeholder="Collez ici des noms ou un planning (ex. « Boualaoui 8h A/R »)" style="margin-top:10px"></textarea>
@@ -397,7 +405,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <form class="ed" id="ed" hidden>
   <div class="grip"></div>
   <h2 id="edT">Vérifier la course</h2>
-  <div class="c6"><label for="eCli">Nom du client</label><input id="eCli" autocomplete="off"><div class="sug" id="eSug" hidden></div></div>
+  <div class="c6"><label for="eCli">Nom du client</label><input id="eCli" autocomplete="off"><div class="sug" id="eSug" hidden></div><div class="hab" id="eHab" hidden></div></div>
   <div class="c2"><label for="eHd">Départ</label><input type="time" id="eHd"></div>
   <div class="c4"><label for="eLd">Lieu de départ</label><input id="eLd"></div>
   <div class="c2"><label for="eHa">Arrivée</label><input type="time" id="eHa"></div>
@@ -716,10 +724,10 @@ function renderList(){
   $('tot').textContent=bloque()?'Lecture seule':corrige()?'Mode correction':'';
   let cmap={};if(isPatron()&&view){const others=confl.date===day.date?confl.items.filter(x=>x.uid!==view.id):[];cmap=calcConfl(others.concat(day.courses.map(c=>({uid:view.id,c}))),day.date).map}
   const cf=c=>cmap[c.id]||null;
-  $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw${cf(c)?' cf'+(cf(c).some(x=>x.lvl==='r')?'r':'o'):''}" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
+  $('list').innerHTML=cs.length?cs.map(c=>`<div class="sw${cf(c)?' cf'+(cf(c).some(x=>x.lvl==='r')?'r':'o'):''}${manque(c).length?' inc':''}" data-id="${esc(c.id)}"><button class="xdel" type="button" data-del="${esc(c.id)}">Supprimer</button><button class="cr" type="button" data-id="${esc(c.id)}">
     <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
     <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div>${c.modif_par?'<div class="mdf">✎ Modifié par '+esc(c.modif_par)+(c.modif_le?' · '+new Date(c.modif_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(' ',' à '):'')+'</div>':''}${cf(c)?'<div class="cfx">'+cf(c).map(x=>'⚠️ '+esc(x.txt)).join('<br>')+'</div>':''}</button></div>`).join('')
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}${isPatron()&&T?(v=>v==null?'<span class="eur">? €</span>':'<span class="eur">'+esc(eur(v))+'</span>')(caCourse(c,day.date,view.id)):''}${c.type==='prive'?'<span class="eur" style="color:var(--mute)">privée</span>':''}${c.bt?'<span class="eur" style="color:var(--pen)">📄 BT</span>':''}</div>${c.modif_par?'<div class="mdf">✎ Modifié par '+esc(c.modif_par)+(c.modif_le?' · '+new Date(c.modif_le).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(' ',' à '):'')+'</div>':''}${manque(c).length?'<div class="mqx">⚠ Manque : '+manque(c).join(', ')+'</div>':''}${cf(c)?'<div class="cfx">'+cf(c).map(x=>'⚠️ '+esc(x.txt)).join('<br>')+'</div>':''}</button></div>`).join('')
     :'<div class="empty"><b>Aucune course</b>'+(ro()?'Ce chauffeur n’a rien enregistré ce jour-là.'+(corrige()?' Vous pouvez ajouter une course avec « + Manuel ».':''):'Appuyez sur le bouton rouge et dites votre course.')+'</div>';
   $('swHint').hidden=!cs.length||bloque();
   if(isPatron()&&T){const r=caJour(cs,day.date,view.id);$('sCA').hidden=false;$('sCA').textContent="Chiffre d'affaires du jour : "+eur(r.s)+(r.miss?' · '+r.miss+' course(s) sans prix':'');}else $('sCA').hidden=true;
@@ -909,8 +917,8 @@ function showSug(c){const el=$('eSug');if(!el)return;const v=$('eCli').value.tri
   el.innerHTML=h;el.hidden=!h}
 $('eSug').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!editing)return;
   if(b.dataset.undo){$('eCli').value=editing.c._from;editing.c._from='';}else{$('eCli').value=b.dataset.pick;editing.c._from=''}
-  touched=true;$('eSug').hidden=true;$('eSug').innerHTML=''});
-let sugT=0;$('eCli').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>showSug(editing&&editing.c),120)});
+  touched=true;$('eSug').hidden=true;$('eSug').innerHTML='';showHab()});
+let sugT=0,habT=0;$('eCli').addEventListener('input',()=>{clearTimeout(sugT);sugT=setTimeout(()=>showSug(editing&&editing.c),120);clearTimeout(habT);habT=setTimeout(showHab,450)});
 /* liste (patrons) */
 function renderPat(){if(!$('pList'))return;const q=$('pFind').value.trim();const L=PAT.filter(p=>!q||toks(p.nom).join(' ').includes(toks(q).join(' '))||memeNom(q,p.nom)).slice(0,300);
   $('pCount').textContent='('+PAT.length+')';
@@ -936,6 +944,7 @@ async function loadBoss(){
     const z=()=>({n:0,km:0,ca:0,miss:0});const per={},all={j:z(),s:z(),m:z()},bySoc={};
     const socOf=uid=>(team.find(t=>t.id===uid)||{}).societe||'';const socs=[...new Set(team.map(t=>t.societe||''))].sort((a,b)=>(a===me.societe?-1:b===me.societe?1:a.localeCompare(b)));const multi=socs.length>1;
     confl=calcConfl((c.data||[]).filter(r=>r.jour===date).map(r=>({uid:r.user_id,c:fromRow(r)})),date);
+    const incDe={};for(const r of c.data||[])if(r.jour===date&&manque(fromRow(r)).length)incDe[r.user_id]=(incDe[r.user_id]||0)+1;const nInc=u=>incDe[u]||0;
     const nConf=u=>{const ids=new Set();for(const x of confl.list){if(x.a.uid===u)ids.add(x.a.c.id);if(x.b.uid===u)ids.add(x.b.c.id)}return ids.size};
     const byDay={};for(const r of c.data||[]){const kk=r.user_id+'|'+r.jour;(byDay[kk]=byDay[kk]||{uid:r.user_id,date:r.jour,l:[]}).l.push(fromRow(r))}
     for(const D of Object.values(byDay)){const a=per[D.uid]||(per[D.uid]={j:z(),s:z(),m:z()});const r=caJour(D.l,D.date,D.uid);const km=D.l.reduce((s,x)=>s+num(x.km),0);
@@ -944,8 +953,8 @@ async function loadBoss(){
     const cell=(lab,o)=>`<div><span>${lab}</span><strong>${T?esc(eur(Math.round(o.ca*100)/100))+(o.miss?' *':''):'–'}</strong><small>${o.n} course${o.n>1?'s':''} · ${Math.round(o.km).toLocaleString('fr-FR')} km</small></div>`;
     const bloc=(nom,a,btn,cls)=>`<div class="drv ${cls||''}"><div class="dh"><b>${esc(nom)}</b>${btn||''}</div><div class="g3">${cell('Jour',a.j)}${cell('Semaine',a.s)}${cell('Mois',a.m)}</div></div>`;
     $('bPer').textContent=dayLabel(date)[0]+' · '+P.lw+' · '+P.lm;
-    const membre=t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`${nConf(t.id)?`<span class="cfn">⚠️ ${nConf(t.id)}</span>`:''}<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`);
-    const cfOuvert=!!$('bConf').querySelector('details[open]');$('bConf').innerHTML=conflHtml();if(cfOuvert){const d=$('bConf').querySelector('details');if(d)d.open=true}renderList();
+    const membre=t=>bloc((t.nom||'Sans nom')+(t.titre?' · '+t.titre:'')+(t.id===me.id?' (moi)':''),per[t.id]||{j:z(),s:z(),m:z()},`${nConf(t.id)?`<span class="cfn">⚠️ ${nConf(t.id)}</span>`:''}${nInc(t.id)?`<span class="cfn tjInc">🟠 ${nInc(t.id)}</span>`:''}<button class="btn" data-u="${esc(t.id)}" style="white-space:nowrap">Voir</button>`);
+    const cfOuvert=!!$('bConf').querySelector('details[open]');$('bConf').innerHTML=conflHtml()+incHtml(incDe);if(cfOuvert){const d=$('bConf').querySelector('details');if(d)d.open=true}renderList();
     $('bRows').innerHTML=multi?socs.map(so=>`<div class="socH">${esc(socNom(so))}</div>`+bloc("Toute l'équipe",bySoc[so]||{j:z(),s:z(),m:z()},'','all')+team.filter(t=>(t.societe||'')===so).map(membre).join('')).join(''):bloc("Toute l'équipe",all,'','all')+team.map(membre).join('');
     const miss=all.m.miss+(all.s.miss>all.m.miss?all.s.miss-all.m.miss:0);
     $('bTot').textContent=!T?'Le calcul démarre dès que les tarifs CPAM sont enregistrés.':miss?'* Certaines courses n’ont pas de prix (course privée sans montant).':'Estimation calculée avec vos tarifs. Visible uniquement par les comptes patron.';
@@ -1083,7 +1092,7 @@ function openEd(c,existing){
   setBill(editing.c);btStat();
   $('edT').textContent=existing?'Modifier la course':'Vérifier la course';
   $('eDel').hidden=!existing;$('eDel').textContent='Supprimer';$('ed').hidden=false;
-  showSug(editing.c);updQueue();
+  showSug(editing.c);updQueue();showHab();
 }
 function closeEdNow(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;pending=[];updQueue()}
 function closeEd(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;if(pending.length)openEd(pending.shift(),false);else updQueue()}
@@ -1211,7 +1220,7 @@ async function aiParse(text){
 }
 let parseRun=0,touched=false;const savedRaw={};
 ['eCli','eHd','eLd','eHa','eLa','eKm','eVeh'].forEach(id=>$(id).addEventListener('input',()=>{touched=true}));
-function fillEd(c){appliqueNom(c);if(editing){editing.c._from=c._from||''}for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing){const b=getBill();Object.assign(editing.c,c);if(c.type||c.nb>1||c.pmr)setBill(Object.assign(b,{type:c.type||b.type,nb:c.nb||b.nb,pmr:c.pmr||b.pmr,prix:c.prix||b.prix}))}showSug(editing&&Object.assign({},editing.c,{client:c.client}))}
+function fillEd(c){appliqueNom(c);if(editing){editing.c._from=c._from||''}for(const k in F)if(k!=='veh'||c.veh)$(F[k]).value=c[k]==null?'':c[k];if(editing){const b=getBill();Object.assign(editing.c,c);if(c.type||c.nb>1||c.pmr)setBill(Object.assign(b,{type:c.type||b.type,nb:c.nb||b.nb,pmr:c.pmr||b.pmr,prix:c.prix||b.prix}))}showSug(editing&&Object.assign({},editing.c,{client:c.client}));showHab()}
 function parseNow(){
   const text=$('tx').value.trim();
   if(!text){$('pStat').textContent='Dictez ou tapez une course d’abord.';return}
@@ -1337,6 +1346,58 @@ else{
   sb.auth.getSession().then(({data})=>{if(data.session){started=true;start(data.session)}else $('auth').hidden=false});
   sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&session&&!started){started=true;start(session)}});
 }
+/* ===== Trajeo : champs manquants ===== */
+function manque(c){const m=[];if(!String(c.client||'').trim())m.push('nom');if(!c.hd)m.push('heure de départ');if(!c.ha)m.push('heure d’arrivée');
+  if(!String(c.ld||'').trim())m.push('lieu de départ');if(!String(c.la||'').trim())m.push('lieu d’arrivée');if(c.km===''||c.km==null)m.push('km');if(c.type==='prive'&&!c.prix)m.push('prix');return m}
+function incHtml(incDe){const ids=Object.keys(incDe);if(!ids.length)return '<div class="cfl ok tjOk">✓ Toutes les courses du jour sont complètes</div>';
+  const nom=u=>((team.find(t=>t.id===u)||{}).nom)||'?',tot=ids.reduce((s,u)=>s+incDe[u],0);
+  return '<div class="cfl tjIncL"><b>🟠 '+tot+' course'+(tot>1?'s':'')+' incomplète'+(tot>1?'s':'')+' ce jour</b><div class="cfb">'+ids.map(u=>`<button class="btn" data-u="${esc(u)}">${esc(nom(u))} · ${incDe[u]}</button>`).join('')+'</div></div>'}
+/* ===== Trajeo : recherche des courses d'un patient ===== */
+async function rechercheCourses(){
+  const q=$('rqNom').value.trim();if(q.length<2){$('rqStat').textContent='Tapez au moins 2 lettres du nom.';return}
+  const n=new Date(),per=$('rqPer').value;let from,to=ymd(n);
+  if(per==='m')from=ymd(new Date(n.getFullYear(),n.getMonth(),1));
+  else if(per==='m1'){from=ymd(new Date(n.getFullYear(),n.getMonth()-1,1));to=ymd(new Date(n.getFullYear(),n.getMonth(),0))}
+  else from=ymd(new Date(n.getFullYear(),n.getMonth()-(+per),n.getDate()));
+  $('rqStat').textContent='Recherche…';$('rqRes').innerHTML='';$('rqGo').disabled=true;
+  try{
+    const r=await toutes(()=>sb.from('courses').select('*').gte('jour',from).lte('jour',to));if(r.error)throw r.error;
+    const qt=toks(q).join(' ');
+    const L=(r.data||[]).filter(x=>x.client&&(memeNom(q,x.client)||toks(x.client).join(' ').includes(qt))).sort((a,b)=>a.jour.localeCompare(b.jour)||String(a.hd||'').localeCompare(String(b.hd||'')));
+    const nom=u=>((team.find(t=>t.id===u)||(u===me.id?me:{})).nom)||'?';
+    let ca=0,km=0;for(const x of L){const v=caCourse(fromRow(x),x.jour,x.user_id);if(v)ca+=v;km+=parseFloat(String(x.km||'0').replace(',','.'))||0}
+    const per2={m:'ce mois-ci',m1:'le mois dernier','3':'sur 3 mois','12':'sur 12 mois'}[per]||'';
+    $('rqStat').textContent=L.length?L.length+' course'+(L.length>1?'s':'')+' trouvée'+(L.length>1?'s':'')+' '+per2+' · '+Math.round(km)+' km'+(T?' · '+eur(ca):''):'Aucune course trouvée '+per2+'.';
+    $('rqRes').innerHTML=L.map(x=>{const c=fromRow(x),v=caCourse(c,x.jour,x.user_id),[y,m,d]=x.jour.split('-').map(Number),dt=new Date(y,m-1,d).toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'});
+      return `<div class="rq"><div class="rqd"><b>${esc(dt)}</b><span>${esc(c.hd||'--:--')}${c.ha?'–'+esc(c.ha):''}</span></div>
+      <div class="rqm"><div><b>${esc(c.client)}</b> · ${esc(nom(x.user_id))}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}${c.km?' · '+esc(c.km)+' km':''}${v!=null&&T?' · '+esc(eur(v)):''}${c.bt?' · 📄 BT':''}</div>${manque(c).length?'<div class="mqx">⚠ Manque : '+manque(c).join(', ')+'</div>':''}</div>
+      <button class="btn" type="button" data-u="${esc(x.user_id)}" data-d="${esc(x.jour)}">Ouvrir</button></div>`}).join('');
+  }catch(e){$('rqStat').textContent='Recherche impossible : '+(e.message||e)}
+  $('rqGo').disabled=false}
+$('rqGo').addEventListener('click',rechercheCourses);
+$('rqNom').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rechercheCourses()}});
+$('rqRes').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;const t=team.find(x=>x.id===b.dataset.u)||(b.dataset.u===me.id?me:null);if(!t)return;
+  view=t.id===me.id?me:t;showTab('Feuille');loadDay(b.dataset.d)});
+/* ===== Trajeo : trajets habituels d'un patient ===== */
+const habCache={};let habN=0;
+async function trajetsHabituels(nom){
+  const tk=toks(nom).filter(w=>w.length>=3).sort((a,b)=>b.length-a.length)[0];if(!tk)return[];
+  let rows=habCache[tk];
+  if(!rows){rows=[];try{const r=await sb.from('courses').select('client,ld,la,km,jour').ilike('client','%'+tk.slice(0,3)+'%').order('jour',{ascending:false}).limit(400);if(!r.error)rows=r.data||[];habCache[tk]=rows}catch(e){}}
+  rows=rows.concat(day.courses.filter(c=>!editing||c.id!==editing.c.id));
+  const m=new Map();
+  for(const x of rows){if(!x.client||!x.ld||!x.la||!memeNom(nom,x.client))continue;const k=toks(x.ld).join(' ')+'|'+toks(x.la).join(' ');
+    const e=m.get(k)||{ld:x.ld,la:x.la,n:0,kms:{}};e.n++;if(x.km)e.kms[x.km]=(e.kms[x.km]||0)+1;m.set(k,e)}
+  return [...m.values()].map(e=>{const k=Object.entries(e.kms).sort((a,b)=>b[1]-a[1])[0];return{ld:e.ld,la:e.la,n:e.n,km:k?k[0]:''}}).sort((a,b)=>b.n-a.n).slice(0,3)}
+async function showHab(){
+  const el=$('eHab');if(!el)return;el.hidden=true;el.innerHTML='';if(!editing||bloque())return;
+  const nom=$('eCli').value.trim(),ld=$('eLd').value.trim(),la=$('eLa').value.trim();
+  if(nom.length<3||(ld&&la&&$('eKm').value.trim()))return;
+  const n=++habN,L=await trajetsHabituels(nom);if(n!==habN||!editing||!L.length)return;
+  el.innerHTML='<span>Trajets habituels :</span>'+L.map((t,i)=>`<button type="button" data-i="${i}">${esc(t.ld)} → ${esc(t.la)}${t.km?' · '+esc(t.km)+' km':''}<small>×${t.n}</small></button>`).join('');
+  el.hidden=false;el.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const t=L[+b.dataset.i];
+    $('eLd').value=t.ld;$('eLa').value=t.la;if(t.km)$('eKm').value=t.km;touched=true;el.hidden=true;toast('Trajet habituel appliqué')}}
+
 }
 </script>
 
@@ -1399,6 +1460,21 @@ input,textarea,select{border-radius:14px;background:var(--card)}
 .tjSeg button{flex:1 0 auto;min-height:40px;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:700;font-size:14px;padding:0 10px;cursor:pointer}
 .tjSeg button[aria-selected=true]{background:var(--pen2);color:#fff;box-shadow:0 4px 12px rgba(36,73,216,.25)}
 #tabEquipe .card[data-sec].tjOff{display:none}
+
+.sw.inc .cr{box-shadow:inset 4px 0 0 #f59e0b,var(--soft)}
+.mqx{grid-column:1/-1;font-size:13px;font-weight:600;color:#b45309;margin-top:4px}
+:root[data-theme=dark] .mqx{color:#fbbf24}
+.tjInc{color:#d97706!important}
+.tjIncL{border-color:color-mix(in srgb,#f59e0b 40%,var(--line))}
+.hab{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.hab button{border:1px solid color-mix(in srgb,var(--teal) 45%,var(--line));background:color-mix(in srgb,var(--teal) 10%,var(--card));color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;font-weight:600;font-size:14px;text-align:left;cursor:pointer}
+.hab small{margin-left:6px;color:var(--mute);font-weight:600}
+.rqres{margin-top:10px;display:grid;gap:8px}
+.rq{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+.rqd b{display:block;font-size:14px;text-transform:capitalize}.rqd span{font-size:13px;color:var(--pen);font-weight:700}
+.rqm{font-size:14px;min-width:0}.rqm .w{color:var(--mute);font-size:13px}
+.rq .btn{min-height:38px;padding:4px 12px;font-size:14px}
+
 </style>
 <script>
 (function(){
