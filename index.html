@@ -1407,6 +1407,7 @@ async function showHab(){
 </script>
 
 <style id="trajeo">
+.g3 div{text-align:center;padding:8px 4px;overflow:hidden}.g3 strong{font-size:22px;white-space:nowrap;letter-spacing:-.2px}.g3 small{font-size:11.5px}
 :root{--bg:#f3f5f9;--card:#fff;--ink:#0f172a;--mute:#64748b;--line:#e3e8f0;--pen:#2449d8;--pen2:#1f3fc6;--penbg:#ebf0ff;--rec:#e5484d;--ok:#0f7d58;--teal:#14b8a6;--navy:#0f1d4a;
   --shadow:0 1px 2px rgba(15,23,42,.05),0 10px 28px rgba(15,23,42,.07);--soft:0 1px 2px rgba(15,23,42,.05),0 4px 14px rgba(15,23,42,.05)}
 :root[data-theme=dark]{--bg:#090e1a;--card:#121a2c;--ink:#e8edf6;--mute:#94a0b8;--line:#1f2a42;--pen:#8eaaff;--pen2:#3d63ea;--penbg:#17234a;--rec:#ef5350;--ok:#4ade80;--teal:#2dd4bf;--navy:#0b1430;
@@ -1494,5 +1495,7 @@ input,textarea,select{border-radius:14px;background:var(--card)}
   voir(d);
 })();
 </script>
+<script>(function(){function fit(){document.querySelectorAll('.g3 strong').forEach(function(e){var w=e.clientWidth;if(!w)return;var f=22;e.style.fontSize=f+'px';while(e.scrollWidth>w&&f>11){f-=.5;e.style.fontSize=f+'px'}})}
+var t;function go(){clearTimeout(t);t=setTimeout(fit,30)}new MutationObserver(go).observe(document.body,{childList:true,subtree:true});addEventListener('resize',go);document.fonts&&document.fonts.ready.then(go)})();</script>
 </body>
 </html>
