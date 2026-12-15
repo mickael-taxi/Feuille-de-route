@@ -291,7 +291,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <style>
 .set{display:grid;gap:14px}
 .set h2{font-size:26px;margin:0}
-.pad{position:relative;height:160px;border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none}
+.pad{position:relative;height:160px;border:1.5px dashed var(--line);border-radius:12px;background:#fff;touch-action:none}.pad.lock{touch-action:pan-y;border-style:solid;background:#f7f8fb}.pad.lock canvas{pointer-events:none}
 .pad canvas{position:absolute;inset:0;width:100%;height:100%}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .seg button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;color:var(--ink)}
@@ -308,7 +308,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
     <div class="card set" id="sigBox">
       <h2>Signature</h2>
       <div class="pad"><canvas id="pad"></canvas></div>
-      <div class="row"><button class="btn" id="sClear">Effacer</button><button class="btn pri" id="sSave">Garder cette signature</button></div>
+      <div class="row" id="sBtns"><button class="btn" id="sClear">Effacer</button><button class="btn pri" id="sSave">Garder cette signature</button></div><div class="row" id="sLockRow" hidden><button class="btn" id="sEdit">🔒 Signature verrouillée · Modifier</button></div>
       <div class="sync" id="sStat" style="margin:0">Elle sera reprise automatiquement sur chaque feuille.</div>
     </div>
     <div class="card set">
@@ -479,7 +479,7 @@ async function start(session){
   me=LS.get('fr:'+uid+':me')||{id:uid,nom:(session.user.user_metadata||{}).nom||'',role:'chauffeur',vehicule:'',signature:''};
   view=me;$('auth').hidden=true;$('app').hidden=false;showMe();
   await loadDay(today());
-  try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad()}}catch(e){}
+  try{const{data}=await sb.from('profils').select('*').eq('id',uid).single();if(data){me=data;LS.set(K('me'),me);if(!ro())view=me;showMe();renderAll();sizePad();majLock()}}catch(e){}
   loadPatients();
   if(me.role==='patron'){loadTarifs().then(loadBoss);btCheck()}
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
@@ -1280,13 +1280,16 @@ setMicTxt(false);
 const pad=$('pad'),pctx=pad.getContext('2d');let drawing=false,dirty=false;
 function sizePad(){const r=pad.getBoundingClientRect();if(!r.width)return;const dpr=window.devicePixelRatio||1;pad.width=r.width*dpr;pad.height=r.height*dpr;pctx.setTransform(dpr,0,0,dpr,0,0);pctx.lineWidth=2.2;pctx.lineCap='round';pctx.lineJoin='round';pctx.strokeStyle='#1d3a8f';
   if(me&&me.signature){const im=new Image();im.onload=()=>pctx.drawImage(im,0,0,r.width,r.height);im.src=me.signature}}
-const padRO=new ResizeObserver(sizePad);padRO.observe(pad);
+let sigOuvert=false;const sigLock=()=>!!(me&&me.signature)&&!sigOuvert;
+function majLock(){const l=sigLock();pad.parentNode.classList.toggle('lock',l);$('sLockRow').hidden=!l;$('sBtns').hidden=l}
+$('sEdit').addEventListener('click',()=>{sigOuvert=true;majLock();$('sStat').textContent='Signez à nouveau puis appuyez sur « Garder cette signature ».'});
+const padRO=new ResizeObserver(()=>{sizePad();majLock()});padRO.observe(pad);
 const pt=e=>{const r=pad.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-pad.addEventListener('pointerdown',e=>{drawing=true;dirty=true;pad.setPointerCapture(e.pointerId);const[x,y]=pt(e);pctx.beginPath();pctx.moveTo(x,y)});
+pad.addEventListener('pointerdown',e=>{if(sigLock())return;drawing=true;dirty=true;pad.setPointerCapture(e.pointerId);const[x,y]=pt(e);pctx.beginPath();pctx.moveTo(x,y)});
 pad.addEventListener('pointermove',e=>{if(!drawing)return;const[x,y]=pt(e);pctx.lineTo(x,y);pctx.stroke()});
 pad.addEventListener('pointerup',()=>{drawing=false});
-$('sClear').addEventListener('click',()=>{pctx.clearRect(0,0,pad.width,pad.height);me.signature='';dirty=false;pushProfil();$('sStat').textContent='Signature effacée.'});
-$('sSave').addEventListener('click',()=>{me.signature=pad.toDataURL('image/png');dirty=false;pushProfil();$('sStat').textContent='Signature gardée, elle sera reprise sur chaque feuille.'});
+$('sClear').addEventListener('click',()=>{pctx.clearRect(0,0,pad.width,pad.height);me.signature='';dirty=false;pushProfil();majLock();$('sStat').textContent='Signature effacée.'});
+$('sSave').addEventListener('click',()=>{me.signature=pad.toDataURL('image/png');dirty=false;pushProfil();sigOuvert=false;majLock();$('sStat').textContent='Signature gardée et verrouillée, elle sera reprise sur chaque feuille.'});
 
 /* ---------- PDF ---------- */
 function buildPdf(){return buildPdfFor({nom:view.nom,vehicule:view.vehicule,signature:(!ro()&&dirty)?pad.toDataURL('image/png'):view.signature},day)}
