@@ -210,7 +210,22 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .plHead .dtp{flex:1;text-align:center}
 .plHead .dtp strong{display:block;font-size:20px}
 .plHead .dtp span{color:var(--mute);font-size:14px;font-weight:600}
-#plList{display:grid;gap:12px}
+#plList{display:block}
+.plDay{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.plR{display:flex;align-items:stretch;border-top:1px solid var(--line);border-left:4px solid transparent}
+.plR:first-child{border-top:0}
+.plR.cfr{border-left-color:#dc2626;background:color-mix(in srgb,#dc2626 7%,var(--card))}
+.plM{flex:1;min-width:0;display:flex;gap:12px;align-items:center;padding:12px 6px 12px 12px;border:0;background:none;color:var(--ink);text-align:left;cursor:pointer}
+.plM .h{font-family:"Barlow Condensed",Inter,sans-serif;font-size:22px;font-weight:700;color:var(--pen);flex:none;width:64px}
+.plM .tx{min-width:0}
+.plM .tx b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plM .tx small{display:block;font-size:13.5px;color:var(--mute);line-height:1.3}
+.plM .tx i{display:block;font-style:normal;font-size:13px;font-weight:600;color:#dc2626}
+.plC{flex:none;width:56px;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.plC span{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;color:transparent}
+.plR.fait .plC span{background:var(--ok);border-color:var(--ok);color:#fff}
+.plR.fait .plM{opacity:.5}
+.plR.fait .plM .tx b{text-decoration:line-through}
 .plI{display:grid;gap:6px}
 .plI .plF{min-height:46px;font-size:15px}
 .plI.fait .cr{opacity:.55}
@@ -1148,6 +1163,7 @@ $('eCancel').addEventListener('click',closeEd);
 let delArm=0;
 $('eDel').addEventListener('click',()=>{
   if(Date.now()-delArm>3000){delArm=Date.now();$('eDel').textContent='Confirmer la suppression';return}
+  delArm=0;
   if(PL.on){plDel(editing.c.id);closeEd();toast('Retirée du planning');return}
   delCourse(editing.c.id);closeEd();toast('Course supprimée');
 });
@@ -1466,10 +1482,9 @@ function plRender(){if(!PL.date)return;const L=[...PL.items].sort((a,b)=>(a.hd||
   const km=L.reduce((s,c)=>s+num(c.km),0),nf=L.filter(c=>c.fait).length;
   $('plN').textContent=L.length?L.length+' course'+(L.length>1?'s':'')+(km?' · '+km.toLocaleString('fr-FR')+' km':'')+(nf?' · '+nf+' faite'+(nf>1?'s':''):''):'';
   const rel=plRel(PL.date).toLowerCase();
-  $('plList').innerHTML=L.length?L.map(c=>`<div class="plI${c.fait?' fait':''}${cf[c.id]?' cfr':''}"><button class="cr" type="button" data-pe="${esc(c.id)}">
-    <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
-    <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
-    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}</div>${cf[c.id]?'<div class="cfx">'+cf[c.id].map(x=>'⚠️ Chevauche '+esc((x.hd||'').replace(':','h'))+' · '+esc(x.client||'?')).join('<br>')+'</div>':''}</button>${c.fait?'<div class="plOk">✓ Passée dans la feuille de route</div>':`<button class="btn plF" type="button" data-pf="${esc(c.id)}">✓ Faite → mettre dans la feuille</button>`}</div>`).join('')
+  const deb=(L.find(c=>c.hd)||{}).hd,fin=L.map(c=>c.ha||c.hd).filter(Boolean).sort().pop();
+  if(L.length&&deb)$('plN').textContent=L.length+' course'+(L.length>1?'s':'')+' · '+deb.replace(':','h')+(fin&&fin!==deb?' → '+fin.replace(':','h'):'')+(km?' · '+km.toLocaleString('fr-FR')+' km':'');
+  $('plList').innerHTML=L.length?'<div class="plDay">'+L.map(c=>`<div class="plR${c.fait?' fait':''}${cf[c.id]?' cfr':''}"><button class="plM" type="button" data-pe="${esc(c.id)}"><span class="h">${esc((c.hd||'--:--').replace(':','h'))}</span><span class="tx"><b>${esc(c.client||'Client ?')}</b><small>${esc(c.ld||'?')} → ${esc(c.la||'?')}</small>${cf[c.id]?'<i>⚠️ Chevauche '+cf[c.id].map(x=>esc((x.hd||'').replace(':','h'))+' '+esc(x.client||'?')).join(', ')+'</i>':''}</span></button><button class="plC" type="button" ${c.fait?'disabled aria-label="Déjà dans la feuille"':`data-pf="${esc(c.id)}" aria-label="Course faite : mettre dans la feuille"`}><span>✓</span></button></div>`).join('')+'</div><p class="ex" style="margin:10px 4px 0">Touchez une course pour la modifier · ✓ quand elle est faite pour la mettre dans la feuille de route.</p>'
     :'<div class="empty"><b>Rien de prévu'+(rel?' '+rel:'')+'</b>Appuyez sur le micro et dites vos courses, ou « + Manuel ».</div>'}
 function plFaite(id){const it=PL.items.find(x=>x.id===id);if(!it)return;if(ro())view=me;const d=PL.date;showTab('Feuille');goDay(d);
   const c={client:it.client,hd:it.hd,ld:it.ld,ha:it.ha,la:it.la,km:it.km,veh:it.veh,type:it.type,nb:it.nb,pmr:it.pmr,prix:it.prix};
