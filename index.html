@@ -204,6 +204,29 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 .chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}
 .chk input{width:22px;height:22px;min-height:0;-webkit-appearance:checkbox;appearance:auto}
 </style>
+<!-- ===== Onglet : Planning ===== -->
+<style>
+.plHead{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+.plHead .dtp{flex:1;text-align:center}
+.plHead .dtp strong{display:block;font-size:20px}
+.plHead .dtp span{color:var(--mute);font-size:14px;font-weight:600}
+#plList{display:grid;gap:12px}
+.plI{display:grid;gap:6px}
+.plI .plF{min-height:46px;font-size:15px}
+.plI.fait .cr{opacity:.55}
+.plOk{color:var(--ok);font-weight:600;font-size:14px;padding:2px 8px}
+.plI.cfr .cr{border:2px solid #dc2626;background:color-mix(in srgb,#dc2626 7%,var(--card))}
+.plI .cfx{color:#b91c1c}
+body.plMode .bar .in{display:none}
+#ed.plan #eBt,#ed.plan #eBtV{display:none!important}
+</style>
+<section id="tabPlanning" hidden>
+  <div class="plHead"><button class="nav" id="plPrev" type="button" aria-label="Jour précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="dtp"><strong id="plDate"></strong><span id="plSub"></span></div><button class="nav" id="plNext" type="button" aria-label="Jour suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="lh"><h2>Planning</h2><span id="plN"></span></div>
+  <div id="plList"></div>
+  <div class="sync" id="plSync" style="margin-top:10px"></div>
+</section>
+
 <section id="tabEquipe" hidden>
   <div class="tjSeg" role="tablist" aria-label="Rubriques de l'équipe">
     <button type="button" data-sec="jour" aria-selected="true">Aujourd’hui</button>
@@ -364,6 +387,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:5px}
 <nav class="tabbar" aria-label="Navigation">
   <div class="in" role="tablist">
     <button data-tab="Feuille" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Ma feuille</button>
+    <button data-tab="Planning" id="tPlanning" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/></svg>Planning</button>
     <button data-tab="Equipe" id="tEquipe" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2.2 3 5"/></svg>Équipe</button>
     <button data-tab="Reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>Réglages</button>
   </div>
@@ -449,6 +473,7 @@ const corrige=()=>ro()&&me&&me.role==='patron';  /* patron qui corrige la feuill
 const bloque=()=>ro()&&!corrige();                 /* lecture seule stricte */
 const isPatron=()=>!!(me&&me.role==='patron');
 const K=s=>'fr:'+me.id+':'+s;
+const PL={on:false,date:null,items:[]};  /* planning */
 
 /* ---------- connexion ---------- */
 let mode='log';
@@ -485,7 +510,7 @@ async function start(session){
   try{sb.functions.invoke('lire-course',{body:{text:''}}).catch(()=>{})}catch(e){}
   flush();
 }
-function showMe(){$('meName').textContent='Connecté'+(me.nom?' : '+me.nom:'')+' · '+(me.titre||(me.role==='patron'?'compte patron':'compte chauffeur'));$('tEquipe').hidden=me.role!=='patron'}
+function showMe(){try{majPlanTab()}catch(e){}$('meName').textContent='Connecté'+(me.nom?' : '+me.nom:'')+' · '+(me.titre||(me.role==='patron'?'compte patron':'compte chauffeur'));$('tEquipe').hidden=me.role!=='patron'}
 
 /* ---------- synchronisation ---------- */
 function ops(){return LS.get(K('ops'))||[]}
@@ -759,8 +784,9 @@ function shiftDay(n){const [y,m,d]=day.date.split('-').map(Number);const dt=new 
 $('dPrev').addEventListener('click',()=>shiftDay(-1));$('dNext').addEventListener('click',()=>shiftDay(1));
 /* onglets */
 function showTab(t){for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
-  for(const s of['Feuille','Equipe','Reglages'])$('tab'+s).hidden=s!==t;
-  $('dock').hidden=t!=='Feuille'||bloque();window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30);if(t==='Equipe'&&me&&me.role==='patron')loadBoss()}
+  for(const s of['Feuille','Planning','Equipe','Reglages'])$('tab'+s).hidden=s!==t;
+  PL.on=t==='Planning';$('ed').classList.toggle('plan',PL.on);document.body.classList.toggle('plMode',PL.on);$('bParse').textContent=PL.on?'Ajouter au planning':'Ajouter à la feuille';if(PL.on)loadPlan(PL.date||nextDate(today(),1));
+  $('dock').hidden=t==='Planning'?false:(t!=='Feuille'||bloque());window.scrollTo({top:0});if(t==='Reglages')setTimeout(sizePad,30);if(t==='Equipe'&&me&&me.role==='patron')loadBoss()}
 for(const b of document.querySelectorAll('.tabbar [data-tab]'))b.addEventListener('click',()=>showTab(b.dataset.tab));
 /* thème */
 let thMode=LS.get('fr:theme')||'auto';
@@ -1101,14 +1127,16 @@ function closeEd(){editing=null;$('ed').hidden=true;$('scrim').hidden=true;if(pe
 $('scrim').addEventListener('click',()=>closeEd());
 function updQueue(){$('queue').textContent=pending.length?pending.length+' autre(s) course(s) dictée(s) à vérifier ensuite.':'';$('edT').textContent=editing?(editing.existing?'Modifier la course':'Vérifier la course'+(pending.length?' ('+pending.length+' à suivre)':'')):''}
 $('ed').addEventListener('submit',e=>{
-  e.preventDefault();if(!editing||bloque())return;
-  const c=editing.c,veutRet=retApres;retApres=false;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;delete c._from;delete c._alts;
+  e.preventDefault();if(!editing||(bloque()&&!PL.on))return;
+  const c=editing.c,veutRet=retApres;retApres=false;for(const k in F)c[k]=$(F[k]).value.trim();Object.assign(c,getBill());if(c._b&&!touched&&!PL.on)savedRaw[c._b+':'+c._i]=c.id;delete c._b;delete c._i;delete c._from;delete c._alts;
+  const pid=editing._plan;
+  if(PL.on){plSave(c);closeEd();toast('Course ajoutée au planning')}else{
   const i=day.courses.findIndex(x=>x.id===c.id);
   if(i>=0)day.courses[i]=c;else day.courses.push(c);
   const blob=editing.btBlob,ancien=editing.ancienBt;
   if(blob&&ancien&&ancien!==c.bt&&ancien.startsWith(me.id+'/')){idb.del(ancien);setBtQ(btQ().filter(x=>x.path!==ancien));queueBt({t:'rm',path:ancien})}
   if(blob){idb.set(c.bt,blob).then(()=>queueBt({t:'up',path:c.bt})).catch(()=>{$('sync').textContent='Photo du BT non enregistrée : reprenez-la.'})}
-  pushCourse(c);renderList();closeEd();toast(blob?'Course et BT enregistrés':'Course enregistrée');
+  pushCourse(c);renderList();closeEd();toast(blob?'Course et BT enregistrés':'Course enregistrée');if(pid)plMarque(pid,c.id)}
   if(veutRet){const r={client:c.client,ld:c.la,la:c.ld,km:c.km,veh:c.veh,type:c.type,nb:c.nb,prix:c.type==='prive'?c.prix:''};
     if(editing){pending.unshift(editing.c);closeEdNow0()}openEd(r,false);updQueue();setTimeout(()=>{try{$('eHd').focus()}catch(e){}},50)}
 });
@@ -1120,6 +1148,7 @@ $('eCancel').addEventListener('click',closeEd);
 let delArm=0;
 $('eDel').addEventListener('click',()=>{
   if(Date.now()-delArm>3000){delArm=Date.now();$('eDel').textContent='Confirmer la suppression';return}
+  if(PL.on){plDel(editing.c.id);closeEd();toast('Retirée du planning');return}
   delCourse(editing.c.id);closeEd();toast('Course supprimée');
 });
 function delCourse(id){const old=day.courses.find(x=>x.id===id);if(old&&old.bt&&old.bt.startsWith(me.id+'/')){idb.del(old.bt);setBtQ(btQ().filter(x=>x.path!==old.bt));queueBt({t:'rm',path:old.bt})}day.courses=day.courses.filter(x=>x.id!==id);setOps(ops().filter(x=>x.key!=='c'+id));saveLocal();queue({t:'del',key:'d'+id,d:{id}});renderList()}
@@ -1402,6 +1431,54 @@ async function showHab(){
   el.innerHTML='<span>Trajets habituels :</span>'+L.map((t,i)=>`<button type="button" data-i="${i}">${esc(t.ld)} → ${esc(t.la)}${t.km?' · '+esc(t.km)+' km':''}<small>×${t.n}</small></button>`).join('');
   el.hidden=false;el.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const t=L[+b.dataset.i];
     $('eLd').value=t.ld;$('eLa').value=t.la;if(t.km)$('eKm').value=t.km;touched=true;el.hidden=true;toast('Trajet habituel appliqué')}}
+
+/* ---------- Planning : préparer les courses à l'avance (comptes autorisés) ---------- */
+function majPlanTab(){const ok=!!(me&&me.planning);$('tPlanning').hidden=!ok;if(!ok&&PL.on)showTab('Feuille')}
+const plKey=d=>K('plan:'+d);
+const pops=()=>LS.get(K('pops'))||[],setPops=o=>LS.set(K('pops'),o);
+const plPasSQL=e=>/planning|relation|exist|schema/i.test((e&&e.message)||'');
+function plStat(t){$('plSync').textContent=t||''}
+function plQueue(op){setPops(pops().filter(x=>x.key!==op.key).concat([op]));plFlush()}
+let plFlushing=false;
+async function plFlush(){if(plFlushing||!sb||!me)return;plFlushing=true;let o=pops();
+  while(o.length){const op=o[0];try{const r=op.t==='del'?await sb.from('planning').delete().eq('id',op.d.id):await sb.from('planning').upsert(op.d);if(r.error)throw r.error}
+    catch(e){plStat(plPasSQL(e)?'Planning pas encore activé en ligne (code SQL à coller dans Supabase) : gardé sur ce téléphone.':'Hors ligne : planning gardé sur le téléphone, envoi dès que possible.');break}
+    const js=JSON.stringify(op);o=pops().filter(x=>JSON.stringify(x)!==js);setPops(o)}
+  plFlushing=false;if(!o.length&&/Hors ligne|activé/.test($('plSync').textContent))plStat('')}
+const plItem=c=>({id:c.id,client:c.client||'',hd:c.hd||'',ld:c.ld||'',ha:c.ha||'',la:c.la||'',km:c.km||'',veh:c.veh||'',type:c.type||'cpam',nb:+c.nb||1,pmr:!!c.pmr,prix:c.prix||'',fait:c.fait||''});
+function plPush(it){LS.set(plKey(PL.date),PL.items);plQueue({t:'up',key:'p'+it.id,d:{id:it.id,user_id:me.id,jour:PL.date,data:it,updated_at:new Date().toISOString()}})}
+function plSave(c){const it=plItem(c);const i=PL.items.findIndex(x=>x.id===it.id);if(i>=0){it.fait=PL.items[i].fait||'';PL.items[i]=it}else PL.items.push(it);plPush(it);plRender()}
+function plDel(id){PL.items=PL.items.filter(x=>x.id!==id);LS.set(plKey(PL.date),PL.items);plQueue({t:'del',key:'p'+id,d:{id}});plRender()}
+function plMarque(pid,cid){const it=PL.items.find(x=>x.id===pid);if(!it)return;it.fait=cid;plPush(it);plRender()}
+async function loadPlan(date){PL.date=date;PL.items=LS.get(plKey(date))||[];plRender();if(!sb||!me)return;
+  await plFlush();
+  try{const r=await sb.from('planning').select('*').eq('user_id',me.id).eq('jour',date);if(r.error)throw r.error;if(PL.date!==date)return;
+    const pend=pops(),pIds=new Set(pend.map(x=>x.d.id));
+    const srv=(r.data||[]).filter(x=>!pIds.has(x.id)).map(x=>plItem(Object.assign({},x.data||{},{id:x.id})));
+    const loc=PL.items.filter(x=>pend.some(p=>p.t==='up'&&p.d.id===x.id));
+    PL.items=srv.concat(loc);LS.set(plKey(date),PL.items);plRender()}
+  catch(e){if(PL.date===date)plStat(plPasSQL(e)?'Planning pas encore activé en ligne (code SQL à coller dans Supabase) : gardé sur ce téléphone.':'Hors ligne : affichage de la copie du téléphone.')}}
+function plConfl(L){const m={};for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],pa=plage(a),pb=plage(b);if(!pa||!pb)continue;
+  if(pa[0]<pb[1]&&pb[0]<pa[1]){if(a.hd===b.hd&&memeLieu(a.ld,b.ld))continue;(m[a.id]=m[a.id]||[]).push(b);(m[b.id]=m[b.id]||[]).push(a)}}return m}
+function plRel(d){const t=today();return d===t?'Aujourd’hui':d===nextDate(t,1)?'Demain':d===nextDate(t,-1)?'Hier':d===nextDate(t,2)?'Après-demain':''}
+function plRender(){if(!PL.date)return;const L=[...PL.items].sort((a,b)=>(a.hd||'99').localeCompare(b.hd||'99'));const cf=plConfl(L.filter(c=>!c.fait));
+  const lg=fmtLong(PL.date);$('plDate').textContent=lg.charAt(0).toUpperCase()+lg.slice(1);$('plSub').textContent=plRel(PL.date);
+  const km=L.reduce((s,c)=>s+num(c.km),0),nf=L.filter(c=>c.fait).length;
+  $('plN').textContent=L.length?L.length+' course'+(L.length>1?'s':'')+(km?' · '+km.toLocaleString('fr-FR')+' km':'')+(nf?' · '+nf+' faite'+(nf>1?'s':''):''):'';
+  const rel=plRel(PL.date).toLowerCase();
+  $('plList').innerHTML=L.length?L.map(c=>`<div class="plI${c.fait?' fait':''}${cf[c.id]?' cfr':''}"><button class="cr" type="button" data-pe="${esc(c.id)}">
+    <div class="t">${esc(c.hd||'--:--')}<small>${esc(c.ha||'')}</small></div>
+    <div><div class="n">${esc(c.client||'Client ?')}</div><div class="w">${esc(c.ld||'?')} → ${esc(c.la||'?')}</div></div>
+    <div class="k">${c.km!==''&&c.km!=null?esc(c.km)+' km':''}</div>${cf[c.id]?'<div class="cfx">'+cf[c.id].map(x=>'⚠️ Chevauche '+esc((x.hd||'').replace(':','h'))+' · '+esc(x.client||'?')).join('<br>')+'</div>':''}</button>${c.fait?'<div class="plOk">✓ Passée dans la feuille de route</div>':`<button class="btn plF" type="button" data-pf="${esc(c.id)}">✓ Faite → mettre dans la feuille</button>`}</div>`).join('')
+    :'<div class="empty"><b>Rien de prévu'+(rel?' '+rel:'')+'</b>Appuyez sur le micro et dites vos courses, ou « + Manuel ».</div>'}
+function plFaite(id){const it=PL.items.find(x=>x.id===id);if(!it)return;if(ro())view=me;const d=PL.date;showTab('Feuille');goDay(d);
+  const c={client:it.client,hd:it.hd,ld:it.ld,ha:it.ha,la:it.la,km:it.km,veh:it.veh,type:it.type,nb:it.nb,pmr:it.pmr,prix:it.prix};
+  openEd(c,false);editing._plan=id;$('edT').textContent='Course faite : complétez puis validez'}
+$('plList').addEventListener('click',e=>{const f=e.target.closest('[data-pf]');if(f){plFaite(f.dataset.pf);return}
+  const b=e.target.closest('[data-pe]');if(!b)return;const it=PL.items.find(x=>x.id===b.dataset.pe);if(it)openEd(Object.assign({},it),true)});
+$('plPrev').addEventListener('click',()=>loadPlan(nextDate(PL.date,-1)));
+$('plNext').addEventListener('click',()=>loadPlan(nextDate(PL.date,1)));
+addEventListener('online',()=>{if(me)plFlush()});
 
 }
 </script>
